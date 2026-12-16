@@ -1,0 +1,4 @@
+node_modules/
+server/state.json
+*.log
+.DS_Store
