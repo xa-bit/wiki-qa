@@ -10,7 +10,7 @@
   <header class="app-header">
     <div class="header-inner">
       <h1>📘 wiki-qa</h1>
-      <p class="subtitle">从 Coastal Wiki Markdown 条目的清晰结构（Definition 框 / 导言 / 章节 / 术语表）确定性提取 Question–Answer；跳过作者框、参考文献、链接区、图注与公式表等杂乱信息。可生成左右对照的 overview 审阅总览。不调用 LLM，不生成 thinking。</p>
+      <p class="subtitle">从 Wiki Markdown 条目（Coastal Wiki / AMS / COMET / NOAA / Scholarpedia / 中文维基等）结构化提取 Question–Answer：可选 LLM 生成层（OpenAI 兼容接口）+ 确定性门禁（evidence 逐字校验、自含性、格式/引用/泄漏检查）；--no-llm 保留确定性模板基线。可生成左右对照的 overview 审阅总览，显示被拒段落及原因。不生成 thinking 字段。</p>
     </div>
   </header>
 
@@ -52,6 +52,7 @@
             <option value="en">English</option>
             <option value="nl">Nederlands</option>
             <option value="fr">Français</option>
+            <option value="zh">中文</option>
           </select>
         </label>
         <label class="field">
@@ -61,6 +62,7 @@
             <option value="en">English</option>
             <option value="nl">Nederlands</option>
             <option value="fr">Français</option>
+            <option value="zh">中文</option>
           </select>
         </label>
         <label class="checkbox-field"><input type="checkbox" id="include-definitions" /><span>Definition 定义框</span></label>
@@ -83,7 +85,39 @@
           <label class="field"><span>每条最多 QA（0=不限制）</span><input type="text" id="max-qa" style="width: 90px" /></label>
         </div>
       </details>
-      <p class="hint">清洗规则：去掉表格/作者框/reviewer 框/参考表/See also/Related articles/图注/图片占位/公式表；裸 URL 不进入答案；问题做来源独立性/答案泄漏检查，答案做来源/文献引用检查；来源页链接保留在每条 QA 的 <code>source.page_url</code>。详情见 <code>docs/qa-rules.md</code> 与 README。</p>
+
+      <details class="advanced" open>
+        <summary>LLM 生成层（OpenAI 兼容接口；关闭后使用确定性模板基线）</summary>
+        <div class="settings-grid">
+          <label class="checkbox-field"><input type="checkbox" id="llm-enabled" /><span>启用 LLM 生成</span></label>
+          <label class="checkbox-field"><input type="checkbox" id="llm-verify" /><span>生成后 judge 复核</span></label>
+          <label class="checkbox-field"><input type="checkbox" id="llm-fallback" /><span>LLM 调用错误时回退规则</span></label>
+          <label class="field">
+            <span>供应商</span>
+            <select id="llm-provider" class="browser-select">
+              <option value="deepseek">DeepSeek</option>
+              <option value="openai">OpenAI</option>
+              <option value="siliconflow">SiliconFlow</option>
+              <option value="zhipu">智谱 GLM</option>
+              <option value="moonshot">Moonshot Kimi</option>
+              <option value="openrouter">OpenRouter</option>
+              <option value="modelscope">ModelScope</option>
+              <option value="local">本地 llama-server</option>
+              <option value="custom">自定义 / 本地</option>
+            </select>
+          </label>
+          <label class="field"><span>接口地址 endpoint</span><input type="text" id="llm-endpoint" style="width: 300px" placeholder="https://api.deepseek.com/v1" /></label>
+          <label class="field"><span>API Key（仅保存在本地 state.json）</span><input type="password" id="llm-apikey" style="width: 260px" autocomplete="off" /></label>
+          <label class="field"><span>模型 ID</span><input type="text" id="llm-model" style="width: 180px" placeholder="deepseek-flash" /></label>
+          <label class="field"><span>temperature</span><input type="text" id="llm-temp" style="width: 72px" /></label>
+          <label class="field"><span>max tokens</span><input type="text" id="llm-maxtokens" style="width: 90px" /></label>
+          <label class="field"><span>并发请求数</span><input type="text" id="llm-concurrency" style="width: 72px" /></label>
+          <button id="llm-test-btn" class="secondary mini" type="button">测试模型</button>
+          <span id="llm-test-result" class="summary"></span>
+        </div>
+        <p class="hint">提示词唯一来源是项目根目录 <code>prompts.md</code>；生成结果经确定性门禁（证据逐字在原文中、问题自含、无答案泄漏、答案无引用/悬空指代且为完整句）。API Key 不写入仓库与 manifest。</p>
+      </details>
+      <p class="hint">清洗规则：去掉表格/作者框/reviewer 框/参考表/See also/Related articles/图注/图片占位/公式表/课程元数据；裸 URL 不进入答案；问题做来源独立性/答案泄漏检查，答案做来源/文献引用检查；来源页链接保留在每条 QA 的 <code>source.page_url</code>。详情见 <code>docs/qa-rules.md</code> 与 README。</p>
     </section>
 
     <!-- 条目清单 -->
@@ -143,7 +177,7 @@
   </div>
 
   <footer class="app-footer">
-    <p>wiki-qa：wiki 结构 → QA，确定性、可复核、无 thinking。输出：<code>qa/&lt;条目&gt;-qa.jsonl</code>、<code>qa-all.jsonl</code>、<code>manifest.json</code>、<code>overview.md</code>（左右对照审阅）。</p>
+    <p>wiki-qa：wiki 结构 → 自含 QA（LLM 生成 + 确定性门禁 / 确定性模板基线），可复核、无 thinking 字段。输出：<code>qa/&lt;条目&gt;-qa.jsonl</code>、<code>qa-all.jsonl</code>、<code>manifest.json</code>、<code>overview.md</code>（左右对照审阅，含被拒段落）。</p>
   </footer>
 
   <script src="app.js"></script>

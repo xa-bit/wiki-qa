@@ -18,6 +18,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { splitParagraphs } = require("./paragraphs");
 
 const MAX_ENTRIES_PER_OVERVIEW = 10; // 当前 9 个有 QA 条目可合一；全量仍按字符预算拆分
 const MAX_CHARS_PER_OVERVIEW = 50000; // 源 + QA 原始文本预算；当前 51 QA 可合一部，全量最大约 105KB
@@ -65,9 +66,17 @@ function mdToHtml(text) {
   const flushList = () => {
     if (!list) return;
     const tag = list.type;
+    const attrs = [];
+    if (tag === "ol" && list.start && list.start !== 1) attrs.push(`start="${list.start}"`);
     html.push(
-      "<" + tag + ' style="margin:4px 0 4px 18px; padding-left:6px;">' +
-        list.items.map((x) => "<li>" + renderInline(x) + "</li>").join("") +
+      "<" + tag + ' style="margin:4px 0 4px 18px; padding-left:6px;"' + (attrs.length ? " " + attrs.join(" ") : "") + ">" +
+        list.items
+          .map((x) => {
+            const text = typeof x === "string" ? x : x.text;
+            const value = typeof x === "object" && x.value ? ` value="${x.value}"` : "";
+            return "<li" + value + ">" + renderInline(text) + "</li>";
+          })
+          .join("") +
         "</" + tag + ">"
     );
     list = null;
@@ -79,15 +88,16 @@ function mdToHtml(text) {
       continue;
     }
     const m = line.match(/^\s*[-*+•]\s+(.*)$/);
-    const n = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    const n = line.match(/^\s*(\d+)[.)]\s+(.*)$/);
     if (m || n) {
       flushPlain();
       const type = m ? "ul" : "ol";
       if (!list || list.type !== type) {
         flushList();
-        list = { type, items: [] };
+        const start = n ? Number(n[1]) : 0;
+        list = { type, items: [], start };
       }
-      list.items.push((m || n)[1]);
+      list.items.push(m ? m[1] : { text: n[2], value: Number(n[1]) });
     } else {
       flushList();
       plain.push(line);
@@ -204,6 +214,8 @@ function buildUnitsForEntry(entry, maxChars) {
   }
   // 理论上不会剩 unmapped（已并入伪块），这里兜底。
   flush();
+  const rejectedSize = (entry.rejected || []).reduce((n, r) => n + String(r.reason || "").length + String(r.text || "").length + 40, 0);
+  if (units.length && rejectedSize) units[0].size += rejectedSize;
   for (let i = 0; i < units.length; i++) {
     units[i].entryPart = i + 1;
     units[i].entryPartCount = units.length;
@@ -263,11 +275,7 @@ function qaStyle(color) {
 }
 
 function splitTextParagraphs(text) {
-  return String(text || "")
-    .replace(/\r\n?/g, "\n")
-    .split(/\n\s*\n+/)
-    .map((p) => p.replace(/\s+/g, " ").trim())
-    .filter(Boolean);
+  return splitParagraphs(text);
 }
 
 function normalizeTextForMatch(s) {
@@ -282,11 +290,11 @@ function findParagraphIndex(paragraphs, answer) {
     if (p === a || p.includes(a) || a.includes(p)) return i;
   }
   // Fallback: highest word overlap (source/answer should already be cleaned identically).
-  const aw = new Set(a.toLowerCase().match(/[a-z0-9à-ÿ]+/g) || []);
+  const aw = new Set(a.toLowerCase().match(/[a-z0-9à-ÿ]+|[\u3400-\u9fff]/g) || []);
   let best = -1;
   let bestScore = -1;
   for (let i = 0; i < paragraphs.length; i++) {
-    const pw = new Set(normalizeTextForMatch(paragraphs[i]).toLowerCase().match(/[a-z0-9à-ÿ]+/g) || []);
+    const pw = new Set(normalizeTextForMatch(paragraphs[i]).toLowerCase().match(/[a-z0-9à-ÿ]+|[\u3400-\u9fff]/g) || []);
     let n = 0;
     for (const w of aw) if (pw.has(w)) n++;
     if (n > bestScore) {
@@ -303,7 +311,8 @@ function renderSourceBlock(block, paragraphColors) {
     const color = paragraphColors && paragraphColors[0];
     return `<div${sourceStyle(color || null)}><em>${escapeHtml(block.heading || "（未能定位到源片段）")}</em></div>`;
   }
-  const paragraphs = splitTextParagraphs(block.text);
+  const paragraphs =
+    Array.isArray(block.paragraphs) && block.paragraphs.length ? block.paragraphs : splitTextParagraphs(block.text);
   const colors = Array.isArray(paragraphColors) ? paragraphColors : [];
   const body = paragraphs
     .map((p, i) => `<div${sourceStyle(colors[i] || null)}>${mdToHtml(p)}</div>`)
@@ -346,10 +355,15 @@ function renderUnit(unit, colorState) {
   for (const b of unit.blocks) {
     const br = unit.rowsByBlock.get(b.id) || [];
     if (!br.length) continue;
-    const paragraphs = splitTextParagraphs(b.text);
+    const paragraphs =
+      Array.isArray(b.paragraphs) && b.paragraphs.length ? b.paragraphs : splitTextParagraphs(b.text);
     const groups = new Map();
     for (const row of br) {
-      const idx = findParagraphIndex(paragraphs, row.answer);
+      const explicit = row && row.source ? row.source.paragraph_index : null;
+      const hasExplicit = explicit !== null && explicit !== undefined && explicit !== "" && Number.isFinite(Number(explicit));
+      let idx = hasExplicit
+        ? Math.max(0, Math.min(paragraphs.length - 1, Number(explicit)))
+        : findParagraphIndex(paragraphs, row.answer);
       const key = idx >= 0 ? idx : 0;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(row);
@@ -384,21 +398,47 @@ function sourceBlocksSummary(part) {
   return titles;
 }
 
+function renderRejectedPanel(entry) {
+  const rejected = Array.isArray(entry && entry.rejected) ? entry.rejected : [];
+  if (!rejected.length) return "";
+  const items = rejected
+    .map((r) => {
+      const where = [r.section || "", r.block_id || "", r.paragraph_index != null ? "段落 " + r.paragraph_index : ""].filter(Boolean).join(" · ");
+      return `<li><strong>${escapeHtml(r.reason || "rejected")}</strong>${where ? ` <span style="color:#666;">（${escapeHtml(where)}）</span>` : ""}<div style="color:#555; margin-top:2px;">${escapeHtml(String(r.text || "").slice(0, 240))}</div></li>`;
+    })
+    .join("");
+  return (
+    `<details style="margin:0 0 18px; font-size:13px;">` +
+    `<summary style="cursor:pointer; color:#7a4a1f;">被拒 / 跳过段落及原因（${rejected.length}）</summary>` +
+    `<ul style="margin:6px 0 0 18px; padding-left:6px;">${items}</ul>` +
+    `</details>\n`
+  );
+}
+
 function renderEntryUnit(unit, colorState, ctx) {
   const { left, right } = renderUnit(unit, colorState);
   const title = unit.entry.title || unit.entryKey;
   const partLabel = unit.entryPartCount > 1 ? `（源文第 ${unit.entryPart}/${unit.entryPartCount} 部分）` : "";
   const anchor = `entry-${ctx.unitIndex}`;
+  const firstRowSource = unit.rows && unit.rows[0] && unit.rows[0].source ? unit.rows[0].source : {};
+  const generatorLabel =
+    firstRowSource.generator === "llm"
+      ? `LLM ${firstRowSource.model_id || (unit.entry.llm && unit.entry.llm.model_id) || ""}`.trim()
+      : firstRowSource.generator === "rules-fallback"
+        ? "规则回退"
+        : "确定性规则";
   const meta = [
     unit.entry.language ? `语言 ${unit.entry.language}` : "",
     unit.entry.relFile ? `源文件 ${unit.entry.relFile}` : "",
     unit.entry.source && unit.entry.source.url ? `页面 ${unit.entry.source.url}` : "",
     unit.entry.source && unit.entry.source.revid ? `revid ${unit.entry.source.revid}` : "",
+    generatorLabel,
     `${unit.rows.length} QA`,
   ]
     .filter(Boolean)
     .map((x) => escapeHtml(x))
     .join(" · ");
+  const rejectedPanel = unit.entryPart === 1 ? renderRejectedPanel(unit.entry) : "";
   return (
     `<a id="${anchor}"></a>\n` +
     `### ${escapeHtml(title)}${escapeHtml(partLabel)}\n\n` +
@@ -410,7 +450,8 @@ function renderEntryUnit(unit, colorState, ctx) {
     `</tr></thead>\n<tr>` +
     `<td style="width:50%; vertical-align:top; border-right:1px solid #c8c8c8; padding:8px 14px 0 0; overflow-wrap:anywhere;">${left || '<div style="color:#999;">（无源文本）</div>'}</td>` +
     `<td style="width:50%; vertical-align:top; padding:8px 0 0 14px; overflow-wrap:anywhere;">${right || '<div style="color:#999;">（无 QA）</div>'}</td>` +
-    `</tr>\n</table>\n`
+    `</tr>\n</table>\n` +
+    rejectedPanel
   );
 }
 
@@ -418,9 +459,11 @@ function renderPart(part, partIndex, parts, ctx) {
   const entries = partEntries(part);
   const qaCount = part.units.reduce((n, u) => n + u.rows.length, 0);
   const titles = entries.map((e) => `「${e.title}」`).join("、");
-  const nav = [`[总览索引](overview.md)`];
-  if (partIndex > 1) nav.push(`[上一部](overview${partIndex - 1}.md)`);
-  if (partIndex < parts.length) nav.push(`[下一部](overview${partIndex + 1}.md)`);
+  const nav = ctx.singleFile ? [] : [`[总览索引](overview.md)`];
+  if (!ctx.singleFile) {
+    if (partIndex > 1) nav.push(`[上一部](overview${partIndex - 1}.md)`);
+    if (partIndex < parts.length) nav.push(`[下一部](overview${partIndex + 1}.md)`);
+  }
   const colorState = { index: ctx.colorStart || 0 };
   let body = "";
   for (const unit of part.units) {
@@ -428,12 +471,14 @@ function renderPart(part, partIndex, parts, ctx) {
     body += "\n";
   }
   const markdown = [
-    `# ${ctx.collection} · wiki-qa QA 审阅总览（第 ${partIndex}/${parts.length} 部）`,
+    `# ${ctx.collection} · wiki-qa QA 审阅总览${ctx.singleFile ? "" : `（第 ${partIndex}/${parts.length} 部）`}`,
     "",
     `> 生成时间：${ctx.generatedAt}  ·  输出：\`qa/\`  ·  ${ctx.entries.length} 个有 QA 的条目 / ${ctx.qaTotal} 个 QA`,
     `> 本部覆盖 ${entries.length} 个条目（${titles}），共 ${part.units.length} 个源/QA 单元、${qaCount} 个 QA。`,
-    `> 容量约束：每部最多 ${ctx.maxEntries} 个条目、源+QA 约 ≤${ctx.maxChars} 字符；超出时自动拆部，避免预览卡顿。`,
-    `> 导航：${nav.join(" · ")}`,
+    ctx.singleFile
+      ? `> 单文件聚合模式：本轮全部条目合并在本文件中，不自动拆部（左右对照完整保留）。`
+      : `> 容量约束：每部最多 ${ctx.maxEntries} 个条目、源+QA 约 ≤${ctx.maxChars} 字符；超出时自动拆部，避免预览卡顿。`,
+    ...(nav.length ? [`> 导航：${nav.join(" · ")}`] : []),
     "",
     `> 🎨 **高亮说明**：左栏高亮段落 = 该 QA 对应的源段落；右栏同色卡片 = 由该源段落生成的 QA（同一段的分片同色）。颜色按源段落/QA 在分部内交替循环 8 色（黄 · 绿 · 蓝 · 紫 · 橙 · 青 · 棕 · 灰蓝），都用高亮阴影显示。`,
     `> 📖 **左栏范围**：Definition 定义框 + 导言 + 正文章节；References / See also / Related articles / 作者框 / 图注 / 公式表等噪声已排除。未高亮段落是“保留但未生成 QA”的正文，便于人工判断遗漏。`,
@@ -490,6 +535,28 @@ function buildOverviewParts({
   return { index, parts, qaTotal, withQa, maxEntries: maxE, maxChars: maxC, units: units.length };
 }
 
+function buildSingleOverview({ entries = [], collection = "Wiki Collections", outputDir = "", generatedAt = nowIso() } = {}) {
+  const withQa = (entries || []).filter((e) => Array.isArray(e.rows) && e.rows.length);
+  const units = buildUnits(withQa, Number.MAX_SAFE_INTEGER);
+  const size = units.reduce((n, u) => n + u.size, 0);
+  const part = { units, size };
+  const qaTotal = withQa.reduce((n, e) => n + e.rows.length, 0);
+  const ctx = {
+    collection,
+    outputDir,
+    generatedAt,
+    entries: withQa,
+    qaTotal,
+    maxEntries: withQa.length,
+    maxChars: size,
+    unitIndex: 0,
+    colorStart: 0,
+    singleFile: true,
+  };
+  const rendered = renderPart(part, 1, [part], ctx);
+  return { index: { file: "overview.md", markdown: rendered.markdown, entries: rendered.entries, qaCount: rendered.qaCount, size, unitCount: rendered.unitCount }, qaTotal, withQa };
+}
+
 function renderIndex({ entries, withQa, parts, qaTotal, collection, generatedAt, maxEntries, maxChars, outputDir }) {
   const skipped = (entries || []).filter((e) => !e.rows || !e.rows.length);
   const lines = [
@@ -532,10 +599,9 @@ function renderIndex({ entries, withQa, parts, qaTotal, collection, generatedAt,
  * 写出 overview.md 索引与 overviewN.md 分部；清理旧版 overview*.md。
  * @param {object} p {entries, outputDir, collection, generatedAt,...}
  */
-function writeOverviews({ entries = [], outputDir, collection = "Coastal Wiki", generatedAt = nowIso(), maxEntries, maxChars } = {}) {
+function writeOverviews({ entries = [], outputDir, collection = "Coastal Wiki", generatedAt = nowIso(), maxEntries, maxChars, singleFile = false } = {}) {
   if (!outputDir) throw new Error("writeOverviews 需要 outputDir");
   fs.mkdirSync(outputDir, { recursive: true });
-  const built = buildOverviewParts({ entries, collection, outputDir, generatedAt, maxEntries, maxChars });
   // 清理本次运行之前的 overview 文件（不要碰 test-record.md 等其他文件）。
   for (const f of fs.readdirSync(outputDir)) {
     if (/^overview\d*\.md$/i.test(f)) {
@@ -546,6 +612,21 @@ function writeOverviews({ entries = [], outputDir, collection = "Coastal Wiki", 
       }
     }
   }
+  if (singleFile) {
+    const built = buildSingleOverview({ entries, collection, outputDir, generatedAt });
+    const indexPath = path.join(outputDir, "overview.md");
+    fs.writeFileSync(indexPath, built.index.markdown, "utf8");
+    return {
+      indexPath,
+      partPaths: [indexPath],
+      partCount: 1,
+      qaTotal: built.qaTotal,
+      maxEntries: built.withQa.length,
+      maxChars: built.index.size,
+      entries: built.withQa.length,
+    };
+  }
+  const built = buildOverviewParts({ entries, collection, outputDir, generatedAt, maxEntries, maxChars });
   const indexPath = path.join(outputDir, "overview.md");
   fs.writeFileSync(indexPath, built.index, "utf8");
   const partPaths = [];
@@ -577,5 +658,6 @@ module.exports = {
   buildUnits,
   packUnits,
   buildOverviewParts,
+  buildSingleOverview,
   writeOverviews,
 };

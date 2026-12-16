@@ -17,6 +17,7 @@ const fs = require("fs");
 const path = require("path");
 
 const { extractWikiQAs, buildQaRows, extractSourceBlocks } = require("./wiki");
+const { extractWikiQAsLlm } = require("./llm-qa");
 const { writeOverviews } = require("./overview");
 
 function isDir(p) {
@@ -118,7 +119,7 @@ function manifestMap(manifest, wikiRoot) {
   const map = new Map();
   if (!manifest || !manifest.data) return map;
   for (const e of manifest.data.entries || []) {
-    const md = e.files && e.files.markdown;
+    const md = (e.files && e.files.markdown) || e.markdown;
     if (!md) continue;
     const abs = path.resolve(wikiRoot, md);
     map.set(abs, e);
@@ -144,6 +145,40 @@ function safeFileStem(name) {
     .replace(/\.md$/i, "")
     .replace(/[\\/:*?"<>|]/g, "_")
     .trim();
+}
+
+async function extractArticle(md, opts, llmConfig) {
+  if (llmConfig && llmConfig.enabled) {
+    return extractWikiQAsLlm(md, opts, llmConfig);
+  }
+  return extractWikiQAs(md, opts);
+}
+
+function stripModelConfig(m) {
+  if (!m) return null;
+  return {
+    name: m.name || "",
+    provider: m.provider || "",
+    endpoint: m.endpoint || "",
+    modelId: m.modelId || "",
+    modelName: m.modelName || "",
+    temperature: m.temperature,
+    maxTokens: m.maxTokens,
+    reasoningId: m.reasoningId || "",
+  };
+}
+
+function publicLlmConfig(llm) {
+  if (!llm) return null;
+  return {
+    enabled: !!llm.enabled,
+    reason: llm.reason || "",
+    concurrency: llm.concurrency,
+    verify: !!llm.verify,
+    fallbackToRules: llm.fallbackToRules !== false,
+    generator: stripModelConfig(llm.generator),
+    judge: llm.verify ? stripModelConfig(llm.judge) : null,
+  };
 }
 
 function defaultOptions() {
@@ -192,6 +227,46 @@ function readEntry(input, fileName, manifestByPath, options) {
     blocks: extractSourceBlocks(md),
     source: result.source,
     stats: result.stats,
+    rejected: result.rejectedParagraphs || [],
+    llm: result.llm || null,
+  };
+}
+
+async function readEntryAsync(input, fileName, manifestByPath, options, llmConfig) {
+  const abs = path.join(input.markdownDir, fileName);
+  const relFile = path.relative(input.wikiRoot, abs).split(path.sep).join("/");
+  const md = fs.readFileSync(abs, "utf8");
+  const manifestEntry = manifestByPath.get(abs) || manifestByPath.get(fileName) || null;
+  const result = await extractArticle(
+    md,
+    {
+      fileStem: fileName.replace(/\.md$/i, ""),
+      relFile,
+      fileAbs: abs,
+      manifestEntry,
+      options,
+    },
+    llmConfig
+  );
+  const rows = buildQaRows(result, { relFile });
+  return {
+    title: result.title,
+    language: result.language,
+    questionLanguage: result.questionLanguage,
+    file: fileName,
+    abs,
+    relFile,
+    bytes: Buffer.byteLength(md),
+    qaCount: result.qas.length,
+    qaKinds: result.stats,
+    skipReasons: result.skipReasons,
+    qas: result.qas,
+    rows,
+    blocks: extractSourceBlocks(md),
+    source: result.source,
+    stats: result.stats,
+    rejected: result.rejectedParagraphs || [],
+    llm: result.llm || null,
   };
 }
 
@@ -207,6 +282,7 @@ function analyzeEntry(input, fileName, manifestByPath, options) {
     qaCount: e.qaCount,
     qaKinds: e.stats,
     skipReasons: e.skipReasons,
+    rejectedCount: (e.rejected || []).length,
   };
 }
 
@@ -235,13 +311,13 @@ function scanInput({ inputRoot, options, limit = 0 } = {}) {
   };
 }
 
-function previewEntry({ inputRoot, fileName, options }) {
+async function previewEntry({ inputRoot, fileName, options, llm = null }) {
   const input = resolveInput(inputRoot);
   const manifest = loadManifest(input);
   const map = manifestMap(manifest, input.wikiRoot);
   const abs = path.join(input.markdownDir, fileName);
   if (!isFile(abs)) throw new Error("wiki 条目不存在: " + fileName);
-  const e = readEntry(input, fileName, map, { ...defaultOptions(), ...(options || {}) });
+  const e = await readEntryAsync(input, fileName, map, { ...defaultOptions(), ...(options || {}) }, llm);
   return {
     inputRoot: input.inputRoot,
     wikiRoot: input.wikiRoot,
@@ -253,6 +329,8 @@ function previewEntry({ inputRoot, fileName, options }) {
     source: e.source,
     stats: e.stats,
     skipReasons: e.skipReasons,
+    rejectedParagraphs: e.rejected,
+    llm: e.llm,
     qas: e.qas,
   };
 }
@@ -291,6 +369,8 @@ async function processInput({
   overwrite = false,
   writeCombined = true,
   writeOverview = true,
+  llm = null,
+  files: selectedFiles = null,
   log = () => {},
   onProgress = () => {},
 } = {}) {
@@ -301,7 +381,22 @@ async function processInput({
   const manifest = loadManifest(input);
   const map = manifestMap(manifest, input.wikiRoot);
   const files = listMarkdownFiles(input);
-  const chosen = limit > 0 ? files.slice(0, limit) : files;
+  let chosen;
+  if (Array.isArray(selectedFiles) && selectedFiles.length) {
+    const lookup = new Map();
+    for (const f of files) {
+      lookup.set(f, f);
+      lookup.set(f.replace(/\.md$/i, ""), f);
+    }
+    chosen = [];
+    for (const want of selectedFiles) {
+      const hit = lookup.get(String(want)) || lookup.get(String(want) + ".md");
+      if (!hit) throw new Error(`指定的 wiki 条目不存在: ${want}`);
+      if (!chosen.includes(hit)) chosen.push(hit);
+    }
+  } else {
+    chosen = limit > 0 ? files.slice(0, limit) : files;
+  }
   const startedAt = new Date().toISOString();
   const entries = [];
   const overviewEntries = [];
@@ -312,7 +407,12 @@ async function processInput({
   log(`输入集合: ${input.wikiRoot}`);
   log(`markdown 目录: ${input.markdownDir}`);
   log(`输出目录: ${outDir}`);
-  log(`条目总数 ${files.length}，本次处理 ${chosen.length} 条${limit > 0 ? `（前 ${limit} 条，按文件名排序）` : "（全部）"}`);
+  if (llm && llm.enabled) {
+    log(`生成方式: LLM（${(llm.generator && (llm.generator.modelId || llm.generator.modelName)) || "未命名模型"}，并发 ${llm.concurrency || 1}${llm.verify ? "，含复核" : ""}）`);
+  } else {
+    log(`生成方式: 确定性规则基线${llm && llm.reason ? `（LLM 未启用：${llm.reason}）` : ""}`);
+  }
+  log(`条目总数 ${files.length}，本次处理 ${chosen.length} 条${Array.isArray(selectedFiles) && selectedFiles.length ? "（按指定条目）" : limit > 0 ? `（前 ${limit} 条，按文件名排序）` : "（全部）"}`);
 
   for (let i = 0; i < chosen.length; i++) {
     const f = chosen[i];
@@ -320,7 +420,7 @@ async function processInput({
     const qaFile = path.join(outDir, stem + "-qa.jsonl");
     let item;
     try {
-      item = readEntry(input, f, map, opts);
+      item = await readEntryAsync(input, f, map, opts, llm);
     } catch (e) {
       entries.push({
         title: f.replace(/\.md$/i, ""),
@@ -366,6 +466,9 @@ async function processInput({
       }
       log(`○ ${f} → 0 QA，跳过（${item.skipReasons.join(", ") || "no_extractable_content"}）`);
     }
+    if ((item.rejected || []).length) {
+      log(`↯ ${f}: ${item.rejected.length} 个段落被拒/跳过（见 overview 与 manifest）`);
+    }
 
     entries.push({
       title: item.title,
@@ -379,6 +482,16 @@ async function processInput({
       revid: item.source.revid || null,
       skip_reasons: item.skipReasons || [],
       qa_kinds: item.stats,
+      generator: (rows[0] && rows[0].source && rows[0].source.generator) || (llm && llm.enabled ? "llm" : "rules"),
+      rejected_count: (item.rejected || []).length,
+      rejected_paragraphs: (item.rejected || []).map((r) => ({
+        section: r.section || "",
+        block_id: r.block_id || "",
+        paragraph_index: r.paragraph_index != null ? r.paragraph_index : null,
+        reason: r.reason || "",
+        text: String(r.text || "").slice(0, 200),
+      })),
+      llm: item.llm || null,
     });
     overviewEntries.push({
       title: item.title,
@@ -389,7 +502,9 @@ async function processInput({
       rows,
       blocks: item.blocks || [],
       skipReasons: item.skipReasons || [],
+      rejected: item.rejected || [],
       stats: item.stats,
+      llm: item.llm || null,
     });
     onProgress({ i: i + 1, total: chosen.length, file: f, qaCount: rows.length });
     await new Promise((r) => setImmediate(r));
@@ -439,6 +554,8 @@ async function processInput({
     output_dir: outDir,
     options: opts,
     limit: limit || 0,
+    selected_files: Array.isArray(selectedFiles) && selectedFiles.length ? chosen : null,
+    llm: publicLlmConfig(llm),
     total_files: files.length,
     processed_files: chosen.length,
     qa_files: qaFiles,
@@ -465,7 +582,9 @@ async function processInput({
     manifestPath,
     overview,
     entries,
+    overviewEntries,
     options: opts,
+    llm: publicLlmConfig(llm),
   };
 }
 
@@ -501,6 +620,9 @@ function generateOverviews({ inputRoot, outputDir = "", log = () => {} } = {}) {
       rows,
       blocks,
       skipReasons: e.skip_reasons || [],
+      rejected: e.rejected_paragraphs || [],
+      stats: e.qa_kinds || {},
+      llm: e.llm || null,
     };
   });
   const collection = /costal|coastal/i.test(path.basename(input.wikiRoot)) ? "Coastal Wiki" : path.basename(input.wikiRoot);
@@ -530,6 +652,9 @@ module.exports = {
   safeFileStem,
   defaultOptions,
   readEntry,
+  readEntryAsync,
+  extractArticle,
+  publicLlmConfig,
   analyzeEntry,
   scanInput,
   previewEntry,

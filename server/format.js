@@ -119,8 +119,64 @@ function formatAnswer(answer) {
   return { ok: hits.length === 0, hits: [...new Set(hits)] };
 }
 
+/** Remove residual bibliographic citations / URLs from an answer instead of dropping the paragraph. */
+function sanitizeAnswer(answer) {
+  let s = String(answer || "");
+  s = s.replace(/\bhttps?:\/\/\S+/gi, (m) => (m.match(/[.,;:!?]+$/) || [""])[0]);
+  s = s.replace(/\bdoi\s*:\s*\S+/gi, "");
+  // author-year parenthetical citations (English/Western author names)
+  s = s.replace(/\([A-Z][A-Za-z'’\-]+(?:\s+(?:et al\.|and\s+[A-Z][A-Za-z'’\-]+))?,?\s*(?:19|20)\d{2}[a-z]?(?:;\s*[^()]*?)?\)/g, "");
+  s = s.replace(/\b[A-Z][A-Za-z'’\-]+\s+et\s+al\.\s*\((?:19|20)\d{2}[a-z]?\)\s*/g, "");
+  s = s.replace(/\b[A-Z][A-Za-z'’\-]+\s+et\s+al\.\s*(?:19|20)\d{2}[a-z]?\s*/g, "");
+  s = s.replace(/\[\d+(?:\s*[,;\u2013\u2014-]\s*\d+)*\]/g, "");
+  // markdown links/empty links
+  s = s.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+  s = s.replace(/[ \t]+([,.;:!?])/g, "$1");
+  s = s.replace(/\([ \t]*\)/g, "").replace(/\[[ \t]*\]/g, "");
+  s = s
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .join("\n")
+    .trim();
+  return s;
+}
+
+/**
+ * Source-internal / dangling references that make an answer non-self-contained
+ * (the preceding paragraph, the following matters, described above ...).
+ */
+const RESIDUE_PATTERNS = [
+  { re: /\b(?:the\s+)?(?:preceding|previous|foregoing|aforementioned)\s+(?:paragraph|section|article|sentence|clause|provision|list|statement|text)\b/i, label: "preceding/previous paragraph 等悬空指代" },
+  { re: /\b(?:set\s+out|described|mentioned|stated|prescribed|defined|detailed|listed|discussed)\s+(?:above|below|earlier|previously)\b/i, label: "described above/below 等悬空指代" },
+  { re: /\bthe\s+(?:following|above|preceding)\s+(?:matters|points|provisions|requirements|items|measures|conditions|factors|topics)\b/i, label: "the following matters 等悬空指代" },
+  { re: /\b(?:in|under|from|to)\s+the\s+(?:preceding|previous|above|following)\s+(?:paragraph|section|article|provision|annex)\b/i, label: "in the preceding paragraph 等悬空指代" },
+  { re: /(?:上述|前述|上一段|前一段|前款|本段|该段|上文|下文|以下(?:事项|各点|内容|措施))/, label: "中文悬空指代（上述/上一段/以下事项）" },
+];
+
+function checkResidue(text) {
+  const t = String(text || "");
+  const hits = RESIDUE_PATTERNS.filter((p) => p.re.test(t)).map((p) => p.label);
+  return { ok: hits.length === 0, hits: [...new Set(hits)] };
+}
+
+/**
+ * LLM answers must be complete sentences, not fragments such as
+ * "high volumes of ... are used" or "Included in ...".
+ */
+function sentenceComplete(answer) {
+  const t = String(answer || "").trim();
+  if (!t) return { ok: false, reason: "empty" };
+  if (!/^(?:[A-ZÀ-Ý]|[\u3400-\u9fff]|[0-9]|["'\u201c\u2018(\[$])/.test(t)) {
+    return { ok: false, reason: "answer_lowercase_fragment" };
+  }
+  if (!/[.!?\u3002\uff01\uff1f][)"'\u201d\u2019\]\u300d\u300f]*\s*$/.test(t)) {
+    return { ok: false, reason: "answer_not_complete_sentence" };
+  }
+  return { ok: true, reason: "" };
+}
+
 function wordTokens(s) {
-  return (String(s || "").toLowerCase().match(/[a-z0-9à-ÿ]+/g) || []);
+  return (String(s || "").toLowerCase().match(/[a-z0-9à-ÿ]+|[\u3400-\u9fff]/g) || []);
 }
 
 function escapeRegExp(s) {
@@ -158,13 +214,21 @@ function leakage(question, answer, allowedPhrases = []) {
       [prev, cur] = [cur, prev];
     }
   }
-  return { ok: longest < 7, longest };
+  // CJK characters are individual tokens in wordTokens(); 7 characters is much
+  // shorter than 7 English words, so use a higher threshold for CJK text.
+  const hasCjk = /[\u3400-\u9fff]/.test(q + a);
+  const threshold = hasCjk ? 18 : 7;
+  return { ok: longest < threshold, longest, threshold };
 }
 
 module.exports = {
   SOURCE_REFERENCE_PATTERNS,
   CITATION_PATTERNS,
+  RESIDUE_PATTERNS,
   formatQuestion,
   formatAnswer,
+  sanitizeAnswer,
+  checkResidue,
+  sentenceComplete,
   leakage,
 };

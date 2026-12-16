@@ -1,13 +1,14 @@
 "use strict";
 
 /**
- * CLI：node scripts/run-wiki-qa.js --input <wiki集合> [--output <dir>] [--limit N] [--overwrite]
- * 也可直接：node scripts/run-wiki-qa.js "/Users/xsc/d/wiki/costal wiki" --limit 10
+ * CLI：node scripts/run-wiki-qa.js --input <wiki集合> [--limit N] [--files a.md,b.md] [--overwrite]
+ * 可选 LLM 生成层：默认读取本地 server/state.json 的 models.primary / llm 配置；
+ * 传入 --no-llm 可强制使用确定性模板基线。提取参数仍只使用代码默认值 + 显式参数。
  */
 
 const path = require("path");
 const pipeline = require("../server/pipeline");
-const { DEFAULT_SETTINGS, DEFAULT_OPTIONS } = require("../server/state");
+const { DEFAULT_OPTIONS, loadState, resolveLlmConfig } = require("../server/state");
 
 function usage() {
   console.log(`用法:
@@ -17,11 +18,16 @@ function usage() {
   --input <dir>               wiki 集合目录（含 markdown/）；位置参数亦可
   --output <dir>              输出 qa 目录（缺省按 README 约定推导）
   --limit <N>                 只处理按文件名排序的前 N 条（0=全部）
+  --files <a.md,b.md>         只处理指定条目（逗号或 | 分隔；与 --limit 互斥优先）
   --overwrite                 覆盖已有 <条目>-qa.jsonl；0 QA 时清除陈旧文件
   --no-combined               不写 qa-all.jsonl
   --no-overview               不生成 overview*.md 审阅总览
-  --language <all|en|nl|fr>   条目语言过滤
-  --question-language <auto|en|nl|fr> 问题语言
+  --llm                       显式启用 LLM 生成层（默认：本地 state.json 已配置则启用）
+  --no-llm                    强制确定性模板基线，不调用 LLM
+  --concurrency <N>           LLM 并发请求数
+  --verify                    生成后再用 judge 模型复核
+  --language <all|en|nl|fr|zh>   条目语言过滤
+  --question-language <auto|en|nl|fr|zh> 问题语言（--no-llm 基线）
   --min-def <N> --min-lead <N> --min-section <N> --min-term <N>
   --max-answer <N>            单条答案超过此长度时按段落/句子拆分（0=不拆）
   --max-qa <N>                每条最多 QA 数（0=不限制）
@@ -42,6 +48,10 @@ function parseArgs(argv) {
     else if (a === "--no-lead") args.includeLead = false;
     else if (a === "--no-sections") args.includeSections = false;
     else if (a === "--no-glossary") args.includeGlossary = false;
+    else if (a === "--llm") args.llm = true;
+    else if (a === "--no-llm") args.llm = false;
+    else if (a === "--verify") args.verify = true;
+    else if (a === "--no-verify") args.verify = false;
     else if (a.startsWith("--")) {
       const key = a.slice(2);
       const val = argv[++i];
@@ -74,7 +84,23 @@ async function main() {
   if (a.includeSections === false) opts.includeSections = false;
   if (a.includeGlossary === false) opts.includeGlossary = false;
 
-  // CLI 只使用代码默认值 + 显式参数，不继承 Web UI 的 state.json，保证可复现。
+  let llm = resolveLlmConfig(loadState().settings);
+  if (a.llm === false) {
+    llm = { ...llm, enabled: false, reason: "--no-llm" };
+  } else if (a.llm === true && !llm.enabled) {
+    console.warn(`! 已指定 --llm 但 LLM 不可用：${llm.reason || "未配置"}；回退到确定性规则基线。`);
+  }
+  if (a.concurrency != null) llm = { ...llm, concurrency: Math.max(1, Math.min(16, Number(a.concurrency) || 4)) };
+  if (a.verify != null) llm = { ...llm, verify: !!a.verify };
+
+  const files =
+    a.files != null
+      ? String(a.files)
+          .split(/[,|]/)
+          .map((x) => x.trim())
+          .filter(Boolean)
+      : null;
+
   const limit = a.limit != null ? Math.max(0, Number(a.limit) || 0) : 0;
   const overwrite = !!a.overwrite;
   const writeCombined = a.combined != null ? a.combined !== false : true;
@@ -89,13 +115,27 @@ async function main() {
       overwrite,
       writeCombined,
       writeOverview,
+      llm,
+      files,
       log: (line) => console.log(line),
     });
     console.log("\n=== 完成 ===");
     console.log(`输出目录: ${result.outputDir}`);
-    console.log(`检查条目: ${result.processedFiles}/${result.totalFiles} | QA 文件: ${result.qaFiles} | QA: ${result.qaTotal}`);
+    console.log(
+      `检查条目: ${result.processedFiles}/${result.totalFiles} | QA 文件: ${result.qaFiles} | QA: ${result.qaTotal}`
+    );
+    if (result.llm) {
+      console.log(
+        `生成方式: ${
+          result.llm.enabled
+            ? `LLM ${result.llm.generator.modelId || result.llm.generator.modelName}${result.llm.verify ? " + judge 复核" : ""}`
+            : `确定性规则基线${result.llm.reason ? "（" + result.llm.reason + "）" : ""}`
+        }`
+      );
+    }
     if (result.combinedPath) console.log(`合并文件: ${result.combinedPath}`);
-    if (result.overview && result.overview.index) console.log(`overview: ${path.join(result.outputDir, result.overview.index)}（${result.overview.part_count} 部）`);
+    if (result.overview && result.overview.index)
+      console.log(`overview: ${path.join(result.outputDir, result.overview.index)}（${result.overview.part_count} 部）`);
     console.log(`manifest: ${result.manifestPath}`);
   } catch (e) {
     console.error("失败: " + (e && e.message ? e.message : e));

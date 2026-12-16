@@ -1,4 +1,6 @@
-# 前 10 条文件回归报告
+# 前 10 条文件回归报告（Round 1：确定性基线）
+
+> 本报告为 Round 1 确定性模板基线记录（51 QA），已归档于 `/Users/xsc/d/try/wiki/costal wiki/qa-round1-rules/`。Round 2 的 LLM 生成层与跨集合回归见 `docs/regression-collections.md` 与 `/Users/xsc/d/try/wiki/overview.md`。
 
 Date: 2026-12-16
 Source: `/Users/xsc/d/wiki/costal wiki`

@@ -7,7 +7,8 @@
  *   选择 wiki 集合（含 markdown/）→ 扫描条目 → 预览/处理 → 输出
  *   <集合>/qa/<条目>-qa.jsonl + qa-all.jsonl（可选）+ manifest.json
  *
- * 本项目不调用 LLM，不生成 thinking；QA 完全由 wiki 结构确定性提取。
+ * 可选 LLM 生成层（llm-qa.js）+ 确定性门禁；--no-llm 使用确定性模板基线。
+ * 不生成 thinking 字段。
  */
 
 const http = require("http");
@@ -15,8 +16,9 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 
-const { DEFAULT_SETTINGS, DEFAULT_OPTIONS, loadState, saveState, sanitizeSettings } = require("./state");
+const { DEFAULT_SETTINGS, DEFAULT_OPTIONS, MODEL_PROVIDERS, loadState, saveState, sanitizeSettings, resolveLlmConfig } = require("./state");
 const pipeline = require("./pipeline");
+const llmClient = require("./llm");
 
 const PORT = Number(process.env.PORT) || 3223;
 const ROOT = path.resolve(__dirname, "..");
@@ -145,6 +147,8 @@ async function runJob(job, payload) {
       overwrite: payload.overwrite,
       writeCombined: payload.writeCombined,
       writeOverview: payload.writeOverview,
+      llm: payload.llm || null,
+      files: payload.files || null,
       log: (line) => jobLog(job, line),
       onProgress: (p) => {
         job.progress = { current: p.i, total: p.total, file: p.file, qaCount: p.qaCount };
@@ -171,7 +175,8 @@ async function handleApi(req, res, pathname, body) {
       schema: "wiki-qa/v1",
       defaults: DEFAULT_SETTINGS,
       defaultOptions: DEFAULT_OPTIONS,
-      note: "确定性提取：Definition 框、导言、章节、术语表；不调用 LLM，不生成 thinking。",
+      providers: MODEL_PROVIDERS,
+      note: "可选 LLM 生成层（OpenAI 兼容接口）+ 确定性门禁（evidence 逐字校验/自含性/格式/引用/泄漏）；--no-llm 为确定性模板基线；不生成 thinking 字段。",
     });
   }
 
@@ -252,7 +257,12 @@ async function handleApi(req, res, pathname, body) {
       const file = String(body.file || "").trim();
       if (!inputRoot) return sendJson(res, 400, { ok: false, error: "请先选择 wiki 集合目录" });
       if (!file) return sendJson(res, 400, { ok: false, error: "请选择条目" });
-      const r = pipeline.previewEntry({ inputRoot, fileName: file, options: settings.options });
+      const r = await pipeline.previewEntry({
+        inputRoot,
+        fileName: file,
+        options: settings.options,
+        llm: resolveLlmConfig(settings),
+      });
       return sendJson(res, 200, { ok: true, ...r });
     } catch (e) {
       return sendJson(res, 400, { ok: false, error: e.message });
@@ -275,6 +285,7 @@ async function handleApi(req, res, pathname, body) {
       if (activeJobId) return sendJson(res, 409, { ok: false, error: "已有处理任务在运行，请等待完成" });
       const job = newJob({ limit: settings.limit });
       activeJobId = job.id;
+      const files = Array.isArray(body.files) && body.files.length ? body.files : null;
       runJob(job, {
         inputRoot: settings.inputRoot,
         outputDir: settings.outputDir,
@@ -283,8 +294,23 @@ async function handleApi(req, res, pathname, body) {
         overwrite: settings.overwrite,
         writeCombined: settings.writeCombined,
         writeOverview: settings.writeOverview,
+        llm: resolveLlmConfig(settings),
+        files,
       });
       return sendJson(res, 200, { ok: true, jobId: job.id });
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message });
+    }
+  }
+
+  if (pathname === "/api/llm-test") {
+    try {
+      const settings = sanitizeSettings({ ...state.settings, ...(body.settings || {}) });
+      const cfg = resolveLlmConfig(settings);
+      if (!cfg.generator || !cfg.generator.endpoint) return sendJson(res, 400, { ok: false, error: "未配置模型接口地址" });
+      const models = await llmClient.listModels(cfg.generator);
+      const test = await llmClient.testModel(cfg.generator);
+      return sendJson(res, 200, { ok: true, test, models: models.models || [], models_detail: models.detail });
     } catch (e) {
       return sendJson(res, 400, { ok: false, error: e.message });
     }
@@ -358,12 +384,12 @@ function main() {
   });
   server.listen(PORT, () => {
     console.log("");
-    console.log("  wiki-qa —— 从 Coastal Wiki Markdown 确定性提取 Question–Answer");
+    console.log("  wiki-qa —— Wiki Markdown → 自含 QA（LLM 生成 + 确定性门禁 / --no-llm 基线）");
     console.log("");
     console.log(`  ➜  本地访问:  http://localhost:${PORT}`);
     console.log(`  ➜  网络访问:  http://<本机IP>:${PORT}`);
     console.log("");
-    console.log("  不调用 LLM、不生成 thinking；按 Ctrl+C 停止");
+    console.log("  LLM 生成层可选（设置页配置模型 / --no-llm 使用确定性基线）；不生成 thinking 字段");
     console.log("");
   });
 }

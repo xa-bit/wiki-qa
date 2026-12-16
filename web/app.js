@@ -84,6 +84,23 @@ function collectSettings() {
       maxAnswerChars: Number($("max-answer").value) || 0,
       maxQaPerArticle: Number($("max-qa").value) || 0,
     },
+    llm: {
+      enabled: $("llm-enabled").checked,
+      concurrency: Number($("llm-concurrency").value) || 4,
+      verify: $("llm-verify").checked,
+      fallbackToRules: $("llm-fallback").checked,
+    },
+    models: {
+      primary: {
+        provider: $("llm-provider").value,
+        endpoint: $("llm-endpoint").value.trim(),
+        apiKey: $("llm-apikey").value.trim(),
+        modelId: $("llm-model").value.trim(),
+        modelName: $("llm-model").value.trim(),
+        temperature: Number($("llm-temp").value) || 0,
+        maxTokens: Number($("llm-maxtokens").value) || 8192,
+      },
+    },
   };
 }
 
@@ -108,6 +125,19 @@ function applySettings(s) {
   $("min-term").value = o.minTermChars != null ? o.minTermChars : 30;
   $("max-answer").value = o.maxAnswerChars != null ? o.maxAnswerChars : 3000;
   $("max-qa").value = o.maxQaPerArticle != null ? o.maxQaPerArticle : 0;
+  const l = s.llm || {};
+  $("llm-enabled").checked = l.enabled !== false;
+  $("llm-verify").checked = !!l.verify;
+  $("llm-fallback").checked = l.fallbackToRules !== false;
+  $("llm-concurrency").value = l.concurrency != null ? l.concurrency : 4;
+  const m = (s.models && s.models.primary) || {};
+  const provider = m.provider || "deepseek";
+  $("llm-provider").value = provider;
+  $("llm-endpoint").value = m.endpoint || "";
+  $("llm-apikey").value = m.apiKey || "";
+  $("llm-model").value = m.modelId || m.modelName || "";
+  $("llm-temp").value = m.temperature != null ? m.temperature : 0.3;
+  $("llm-maxtokens").value = m.maxTokens != null ? m.maxTokens : 8192;
 }
 
 function scheduleSave() {
@@ -187,7 +217,7 @@ function qaCard(q, index) {
   return wrap;
 }
 
-function renderQaList({ title, subtitle, qas, skipReasons, stats, source }) {
+function renderQaList({ title, subtitle, qas, skipReasons, stats, source, rejected }) {
   const box = $("preview-box");
   box.innerHTML = "";
   const head = document.createElement("div");
@@ -214,6 +244,21 @@ function renderQaList({ title, subtitle, qas, skipReasons, stats, source }) {
     sum.className = "summary";
     sum.textContent = `定义 ${stats.definitions || 0} · 导言 ${stats.lead || 0} · 章节 ${stats.sections || 0} · 术语 ${stats.terms || 0} · 跳过章节 ${stats.skippedSections || 0}`;
     box.appendChild(sum);
+  }
+  if (rejected && rejected.length) {
+    const rej = document.createElement("details");
+    rej.className = "summary";
+    const sum = document.createElement("summary");
+    sum.textContent = `被拒 / 跳过段落及原因（${rejected.length}）`;
+    rej.appendChild(sum);
+    const ul = document.createElement("ul");
+    for (const r of rejected.slice(0, 80)) {
+      const li = document.createElement("li");
+      li.textContent = `[${r.reason || "rejected"}] ${String(r.text || "").slice(0, 180)}`;
+      ul.appendChild(li);
+    }
+    rej.appendChild(ul);
+    box.appendChild(rej);
   }
   if (!qas || !qas.length) {
     const empty = document.createElement("div");
@@ -248,6 +293,7 @@ async function previewEntry(file) {
       skipReasons: r.skipReasons,
       stats: r.stats,
       source: r.source,
+      rejected: r.rejectedParagraphs,
     });
   } catch (e) {
     $("preview-box").innerHTML = `<div class="error">预览失败：${escapeHtml(e.message)}</div>`;
@@ -422,7 +468,7 @@ function renderResult(result) {
       tr.addEventListener("click", async () => {
         try {
           const r = await api("/api/read-qa", { file: result.outputDir + "/" + e.qa_file });
-          renderQaList({ title: e.title, subtitle: e.qa_file, qas: r.rows, stats: null, source: null });
+          renderQaList({ title: e.title, subtitle: e.qa_file, qas: r.rows, stats: null, source: null, rejected: e.rejected_paragraphs || [] });
           $("preview-box").scrollIntoView({ behavior: "smooth", block: "start" });
         } catch (err) {
           alert("读取失败：" + err.message);
@@ -532,6 +578,34 @@ function bindEvents() {
       await api("/api/open-dir", { dir });
     } catch (e) {
       alert("无法打开目录：" + e.message);
+    }
+  });
+
+  const PROVIDER_ENDPOINTS = {
+    deepseek: "https://api.deepseek.com/v1",
+    openai: "https://api.openai.com/v1",
+    siliconflow: "https://api.siliconflow.cn/v1",
+    zhipu: "https://open.bigmodel.cn/api/paas/v4",
+    moonshot: "https://api.moonshot.cn/v1",
+    openrouter: "https://openrouter.ai/api/v1",
+    modelscope: "https://api-inference.modelscope.cn/v1",
+    local: "http://127.0.0.1:8080/v1",
+    custom: "",
+  };
+  $("llm-provider").addEventListener("change", () => {
+    const ep = PROVIDER_ENDPOINTS[$("llm-provider").value];
+    if (ep) $("llm-endpoint").value = ep;
+    scheduleSave();
+  });
+  $("llm-test-btn").addEventListener("click", async () => {
+    const out = $("llm-test-result");
+    out.textContent = "测试中…";
+    try {
+      const r = await api("/api/llm-test", { settings: collectSettings() });
+      const ok = r.test && r.test.ok;
+      out.textContent = `${ok ? "✔ 可用" : "✗ 不可用"}：${(r.test && r.test.detail) || ""}${r.models && r.models.length ? ` · 模型 ${r.models.slice(0, 6).join(", ")}` : ""}`;
+    } catch (e) {
+      out.textContent = "✗ " + e.message;
     }
   });
 

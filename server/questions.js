@@ -108,7 +108,7 @@ const TEMPLATES = {
       "Which matters do the conservation and management measures under {s} address?",
       "What matters are covered by the measures under {s}?",
     ],
-    heading_general: ["What is the significance of {h} in {s}?", "What characterizes {h} in {s}?"],
+    heading_general: ["What is the significance of {h} in {s}?", "What characterizes {h} in {s}?", "What key facts are known about {h} in {s}?"],
   },
   nl: {
     definition: ["Wat is {s}?"],
@@ -144,7 +144,7 @@ const TEMPLATES = {
     precautionary: ["Welk voorzorgsbeginsel geldt onder {s}?"],
     measures: ["Welke instandhoudings- en beheersmaatregelen schrijft {s} voor?"],
     matters: ["Welke aangelegenheden vallen onder de maatregelen van {s}?"],
-    heading_general: ["Wat is de betekenis van {h} in {s}?"],
+    heading_general: ["Wat is de betekenis van {h} in {s}?", "Wat karakteriseert {h} in {s}?", "Welke kernfeiten zijn bekend over {h} in {s}?"],
   },
   fr: {
     definition: ["Qu'est-ce que {s} ?"],
@@ -180,7 +180,43 @@ const TEMPLATES = {
     precautionary: ["Quel principe de précaution s'applique dans le cadre de {s} ?"],
     measures: ["Quelles mesures de conservation et de gestion {s} prescrit-il ?"],
     matters: ["Quelles questions les mesures de {s} couvrent-elles ?"],
-    heading_general: ["Quelle est l'importance de {h} dans {s} ?"],
+    heading_general: ["Quelle est l'importance de {h} dans {s} ?", "Quelles sont les caractéristiques de {h} dans {s} ?", "Quels faits clés sont connus sur {h} dans {s} ?"],
+  },
+  zh: {
+    definition: ["什么是{s}？"],
+    term: ["什么是{s}？"],
+    lead_definition: ["什么是{s}？"],
+    lead_significance: ["{s}有什么重要意义？", "为什么{s}很重要？"],
+    lead_evidence: ["现有证据如何解释{s}？", "关于{s}的现有证据说明了什么？"],
+    production_knowledge: ["{s}的生产现状与环境效应研究进展如何？"],
+    production_release: ["{s}的生产、使用和环境释放情况如何？"],
+    production_use: ["{s}的生产和使用情况如何？"],
+    fate_bioaccum: ["{s}的环境归趋、持久性和生物累积潜力如何？"],
+    fate: ["{s}的环境归趋和持久性如何？"],
+    bioaccum_toxicity: ["{s}的生物累积和毒性效应如何？"],
+    toxicity: ["{s}有哪些毒性效应？"],
+    bioaccum: ["{s}的生物累积潜力如何？"],
+    risk: ["{s}的环境风险如何？"],
+    knowledge_gap: ["关于{s}的环境效应目前已知什么？"],
+    regulation: ["{s}适用哪些环境标准和法规？"],
+    occurrence: ["{s}在环境中分布在哪里？"],
+    general: ["关于{s}有哪些关键事实？", "{s}的主要特点是什么？"],
+    assumptions: ["{s}中关于{h}有哪些假设？"],
+    development: ["{s}经历了哪些发展阶段？"],
+    design: ["{s}中研究{h}采用了什么实验设计？"],
+    field: ["{s}中研究{h}采用了哪些野外方法？"],
+    criticism: ["{s}中针对{h}有哪些批评或局限？"],
+    limitations: ["{s}中关于{h}还有哪些未解决的问题？"],
+    evidence: ["{s}中关于{h}的证据表明了什么？"],
+    modeling: ["{s}中如何利用模型研究{h}？"],
+    outlook: ["{s}中{h}的现状和未来展望如何？"],
+    provisions: ["{s}规定了哪些义务？"],
+    exception: ["在{s}下什么情况下可以授予例外？"],
+    fisheries: ["{s}的措施如何适用于渔业活动？"],
+    precautionary: ["{s}适用什么预防原则？"],
+    measures: ["{s}规定了哪些养护和管理措施？"],
+    matters: ["{s}的措施涵盖哪些事项？"],
+    heading_general: ["{s}中的{h}有什么重要意义？", "{s}中的{h}有什么特点？", "关于{s}中的{h}有哪些关键事实？"],
   },
 };
 
@@ -188,6 +224,7 @@ const FALLBACK = {
   en: ["What is the significance of {s}?", "What is {s}?"],
   nl: ["Wat is de betekenis van {s}?", "Wat is {s}?"],
   fr: ["Quelle est l'importance de {s} ?", "Qu'est-ce que {s} ?"],
+  zh: ["{s}有什么重要意义？", "什么是{s}？"],
 };
 
 const LEAD_EVIDENCE_RE =
@@ -306,12 +343,16 @@ function headingTypeOf(heading) {
   return "topic";
 }
 
+const CHEM_TITLE_RE = /(?:^[0-9]|[0-9],[0-9]|\b(?:acid|ester|ether|phenol|oxide|amine|amide|chloro\w*|bromo\w*|fluoro\w*|nitrate|sulfate|hydroxide|carbonate|alkane|alkene|benzene|toluene|diphenyl|isocyanate|triazole|phosphat\w*|silane|glycol|butyl)\b)/i;
+const CHEM_HEADING_RE = /(?:environmental standards|legislation|production and use|environmental fate|toxicity|bioaccumulation|risk assessment)/i;
+
 function detectDomain(title, heading) {
   const h = String(heading || "").toLowerCase();
   const t = String(title || "").toLowerCase();
   if (/provision|agreement|accord|overeenkomst/.test(h)) return "provisions";
-  if (/biodiversity|ecosystem|ecology|paradigm|evolution|experiment|phase/.test(t + " " + h)) return "review";
-  return "chemical";
+  if (/biodiversity|ecosystem|ecology|paradigm|evolution|phase/.test(t + " " + h)) return "review";
+  if (CHEM_HEADING_RE.test(h) || CHEM_TITLE_RE.test(String(title || ""))) return "chemical";
+  return "general";
 }
 
 function classifyLead(text) {
@@ -332,7 +373,8 @@ function classifyParagraph(text, { kind, title, heading, headingType, domain } =
   if (headingType === "provisions") return classifyByRules(t, PROVISION_RULES);
   if (headingType === "standards") return "regulation";
   if (domain === "review" || headingType === "phase") return classifyReview(t);
-  return classifyChemical(t);
+  if (domain === "chemical") return classifyChemical(t);
+  return "general";
 }
 
 function hasPredicate(text) {

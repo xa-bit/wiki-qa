@@ -1,14 +1,15 @@
 {
   "name": "wiki-qa",
   "version": "1.0.0",
-  "description": "从 Coastal Wiki / MediaWiki Markdown 条目中确定性提取 Question–Answer：一段话一个 QA；自含问题生成 + 来源依赖/原文泄漏/文献格式检查（对齐 chunk-q-factual / q-a-factual 规则）；生成左右对照 overview；不生成 thinking，不调用 LLM；端口 3223",
+  "description": "从 Wiki Markdown 条目提取自含 Question–Answer：可选 LLM 生成层（OpenAI 兼容接口）+ 确定性门禁（证据逐字校验/自含性/格式/引用/泄漏）；--no-llm 保留确定性模板基线；生成左右对照 overview；不生成 thinking；端口 3223",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
     "test": "node scripts/selftest.js",
     "extract": "node scripts/run-wiki-qa.js",
     "overview": "node scripts/export-overview.js",
-    "regress": "node scripts/regress-first10.js"
+    "regress": "node scripts/regress-first10.js",
+    "regress:collections": "node scripts/regress-collections.js"
   },
   "license": "MIT"
 }

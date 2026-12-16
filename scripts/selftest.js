@@ -163,6 +163,10 @@ check("源块：参考文献/See also 不进入", !sb.some((b) => /References|Se
 check("源块 id 与 QA 映射一致", a.qas.every((q) => sb.some((b) => b.id === q.blockId)), JSON.stringify(a.qas.map((q) => q.blockId)));
 check("合成：问题/答案格式与泄漏检查字段", a.qas.every((q) => q.formatCheck && q.formatCheck.ok && q.answerFormatCheck && q.answerFormatCheck.ok && q.leakageCheck && q.leakageCheck.ok));
 const fmt = require("../server/format");
+check("答案清理：作者-年份引用/URL 被剥离而不是整段丢弃", fmt.sanitizeAnswer("A value is 5 (Smith et al., 2020). See https://x.test/a.") === "A value is 5. See.");
+check("答案检查：悬空指代 residue 检测", !fmt.checkResidue("Set out in the preceding paragraph.").ok && fmt.checkResidue("Parties apply the precautionary principle.").ok);
+check("答案检查：完整句检测", !fmt.sentenceComplete("high volumes are used.").ok && fmt.sentenceComplete("High volumes are used.").ok);
+check("泄漏检查：中文阈值放宽到 18 字", fmt.leakage("什么因素使副热带高压脊在寒冷季节向赤道迁移？", "副热带高压脊在寒冷季节向赤道迁移是由于温差。").ok);
 check("格式检查：来源指向问题被拒", !fmt.formatQuestion(`What does the article "X" say about Notes?`).ok);
 check("格式检查：图号答案被拒", !fmt.formatAnswer("As shown in Figure 2, the value is 5.").ok);
 check("格式检查：正常问题通过", fmt.formatQuestion("What is the environmental fate of benzene?").ok);
@@ -181,13 +185,72 @@ console.log("\n== 合成：荷兰语 / 法语 / 噪声条目 ==");
 const d = wiki.extractWikiQAs(DUTCH, { fileStem: "Voorbeeld", relFile: "markdown/Voorbeeld.md" });
 check("荷兰语检测", d.language === "nl", d.language);
 check("荷兰语定义问题", d.qas.some((q) => q.question === "Wat is Voorbeeld?"), JSON.stringify(d.qas.map((q) => q.question)));
-check("荷兰语章节问题（自含）", d.qas.some((q) => q.question === "Waar komt Voorbeeld voor in het milieu?"), JSON.stringify(d.qas.map((q) => q.question)));
+check("荷兰语章节问题（自含）", d.qas.some((q) => /verspreiding/i.test(q.question) && q.question.includes("Voorbeeld")), JSON.stringify(d.qas.map((q) => q.question)));
 const f = wiki.extractWikiQAs(FRENCH, { fileStem: "Exemple", relFile: "markdown/Exemple.md" });
 check("法语检测", f.language === "fr", f.language);
 check("法语章节问题（自含）", f.qas.length >= 2 && f.qas.every((q) => !/article|texte|passage/i.test(q.question)), JSON.stringify(f.qas.map((q) => q.question)));
 const n = wiki.extractWikiQAs(NOISE_ONLY, { fileStem: "Temp Main Page", relFile: "markdown/Temp Main Page.md" });
 check("纯噪声条目 0 QA", n.qas.length === 0, JSON.stringify(n.qas));
 check("噪声条目记录跳过原因", n.skipReasons.includes("no_extractable_content"), JSON.stringify(n.skipReasons));
+
+console.log("\n== 合成：新 wiki 结构适配（列表合并 / AMS 短条目 / COMET 元数据 / 中文） ==");
+const LISTY = `<!-- 来源: wikitext/Listy.txt · https://example.org/wiki/Listy · revid 1 · 抓取 2026-12-16 -->
+
+# Listy
+
+## Provisions
+1. First clause requires Parties to co-operate closely on the conservation of marine habitats and species across their shared waters.
+
+2. The measures shall address the following matters:
+
+a) adoption of national legislation; b) habitat protection.
+
+3. Third clause requires Parties to apply the precautionary principle when implementing conservation measures in all waters.
+`;
+const listy = wiki.extractWikiQAs(LISTY, { fileStem: "Listy", relFile: "markdown/Listy.md" });
+check("列表导语+条款合并为一个 QA", listy.qas.some((q) => q.answer.includes("following matters") && q.answer.includes("a) adoption")), JSON.stringify(listy.qas.map((q) => q.answer.slice(0, 80))));
+check("列表段落编号元数据保留", listy.qas[1] && listy.qas[1].paragraphIndex === 1, JSON.stringify(listy.qas.map((q) => [q.paragraphIndex, q.answer.slice(0, 20)])));
+check("overview 有序列表保留原始编号", overview.mdToHtml("3. Third clause.").includes('value="3"'));
+const AMS_MD = `<!-- 来源: AMS Glossary of Meteorology · https://glossary.ametsoc.org/wiki/foo/ · 抓取: 2026-12-16 -->
+
+# foo
+
+The amount of mixing needed to remove instability in the atmosphere.
+
+_See_ another term.
+`;
+const ams = wiki.extractWikiQAs(AMS_MD, { fileStem: "foo", relFile: "markdown/foo.md" });
+check("AMS 短条目保留定义段", ams.qas.length === 1 && ams.qas[0].question === "What is foo?" && ams.qas[0].kind === "definition", JSON.stringify(ams.qas.map((q) => q.question)));
+check("_See_ 交叉引用行被排除", !ams.qas.some((q) => /another term/i.test(q.answer)));
+const COMET_MD = `<!-- 来源: COMET MetEd · https://www.meted.ucar.edu/lesson/1 · 抓取: 2026-12-16 -->
+
+# Gap Winds
+
+- 来源: COMET MetEd
+- 模块 ID: 1
+- 关键词: a, b
+
+continuation keyword, no sentence punctuation
+
+## 摘要
+
+Gap winds are controlled by synoptic-scale conditions and occur in mountain gaps.
+
+## 教学目标
+
+* Describe how gap winds form and behave in a gap.
+`;
+const comet = wiki.extractWikiQAs(COMET_MD, { fileStem: "Gap Winds", relFile: "markdown/Gap Winds.md" });
+check("COMET 元数据/教学目标不进入 QA", comet.qas.length === 1 && comet.qas[0].answer.includes("synoptic-scale"), JSON.stringify(comet.qas.map((q) => q.answer)));
+const ZH_MD = `<!-- 来源: 维基百科（中文） · https://zh.wikipedia.org/wiki/自由表面 · 抓取: 2026-12-16 -->
+
+# 自由表面
+
+在物理学中，自由表面是指两种互不相溶流体之间可以自由变形的边界，并且没有固体壁面限制。气体不能在其自身形成自由表面。
+`;
+const zh = wiki.extractWikiQAs(ZH_MD, { fileStem: "自由表面", relFile: "markdown/自由表面.md" });
+check("中文条目语言与问题语言为 zh", zh.language === "zh" && zh.questionLanguage === "zh", JSON.stringify([zh.language, zh.questionLanguage]));
+check("中文定义问题（非英文模板）", zh.qas.length === 1 && zh.qas[0].question.includes("自由表面") && /[？?]$/.test(zh.qas[0].question), JSON.stringify(zh.qas.map((q) => q.question)));
 
 console.log("\n== 选项 / 长答案 / 语言强制 ==");
 const forced = wiki.extractWikiQAs(DUTCH, { fileStem: "Voorbeeld", relFile: "markdown/Voorbeeld.md", options: { questionLanguage: "en" } });
@@ -238,6 +301,67 @@ async function outputTests() {
     const s = pipeline.scanInput({ inputRoot: base, limit: 10 });
     return s.totalFiles === 2 && s.entries.length === 2 && s.entries.some((e) => e.qaCount > 0);
   })());
+  check("manifest LLM 配置脱敏（不含 apiKey）", (() => {
+    const pub = pipeline.publicLlmConfig({
+      enabled: true,
+      concurrency: 4,
+      verify: false,
+      fallbackToRules: true,
+      generator: { endpoint: "https://x/v1", apiKey: "SECRET_KEY", modelId: "m" },
+      judge: null,
+    });
+    return pub && pub.generator && pub.generator.modelId === "m" && !JSON.stringify(pub).includes("SECRET_KEY");
+  })());
+  // single-file aggregate overview
+  const aggDir = path.join(root, "aggregate");
+  const agg = overview.writeOverviews({ entries: smallEntries, outputDir: aggDir, collection: "Aggregate", singleFile: true });
+  const aggText = fs.readFileSync(path.join(aggDir, "overview.md"), "utf8");
+  check("单文件聚合 overview 写出 overview.md", agg.indexPath === path.join(aggDir, "overview.md") && fs.existsSync(path.join(aggDir, "overview.md")) && !fs.existsSync(path.join(aggDir, "overview1.md")), JSON.stringify(agg));
+  check("单文件聚合 overview 含左右对照与全部条目", aggText.includes("width:50%") && aggText.includes("QE1?") && aggText.includes("QE3?") && aggText.includes("source E2"), aggText.slice(0, 200));
+
+  // LLM layer offline test with a mocked chatCompletion
+  const llmClient = require("../server/llm");
+  const llmQa = require("../server/llm-qa");
+  const origChat = llmClient.chatCompletion;
+  const LLM_MD = `<!-- 来源: wikitext/Ocean mixing.txt · https://example.org/wiki/Ocean_mixing · revid 7 · 抓取 2026-12-16 -->
+
+# Ocean mixing
+
+## Notes
+
+Ocean mixing transfers heat and salt between water masses in the ocean.
+`;
+  llmClient.chatCompletion = async (_cfg, prompt) => {
+    if (/Correction required/.test(prompt)) {
+      return JSON.stringify({
+        answerable: true,
+        question: "What do ocean mixing processes transfer between water masses?",
+        answer: "Ocean mixing transfers heat and salt between water masses.",
+        evidence_quotes: ["Ocean mixing transfers heat and salt between water masses in the ocean."],
+        reason: "",
+      });
+    }
+    return JSON.stringify({
+      answerable: true,
+      question: "What does ocean mixing transfer between water masses?",
+      answer: "high volumes of heat and salt are transferred between water masses.",
+      evidence_quotes: ["Ocean mixing transfers heat and salt between water masses in the ocean."],
+      reason: "",
+    });
+  };
+  const llmRes = await llmQa.extractWikiQAsLlm(LLM_MD, { fileStem: "Ocean mixing", relFile: "markdown/Ocean mixing.md" }, {
+    enabled: true,
+    generator: { endpoint: "http://mock/v1", modelId: "mock-model" },
+    concurrency: 1,
+    retries: 1,
+    verify: false,
+    fallbackToRules: false,
+  });
+  llmClient.chatCompletion = origChat;
+  check("LLM 层：门禁拒绝小写片段后带反馈重试成功", llmRes.qas.length === 1 && llmRes.qas[0].generator === "llm" && llmRes.qas[0].answer.startsWith("Ocean mixing"), JSON.stringify(llmRes.qas));
+  check("LLM 层：记录 evidence_quotes 与 paragraph_index", llmRes.qas[0] && llmRes.qas[0].evidenceQuotes.length === 1 && llmRes.qas[0].blockId === "section:4" && llmRes.qas[0].paragraphIndex === 0, JSON.stringify(llmRes.qas[0] && llmRes.qas[0].paragraphIndex));
+  check("LLM 层：llm 统计写入结果", llmRes.llm && llmRes.llm.calls === 2 && llmRes.llm.answerable === 1, JSON.stringify(llmRes.llm));
+
   // overview-only 重生成：清理旧 overview 文件，保留 test-record 等其他文件
   fs.writeFileSync(path.join(expected, "test-record.md"), "keep me", "utf8");
   fs.writeFileSync(path.join(expected, "overview99.md"), "stale", "utf8");
@@ -276,8 +400,8 @@ async function realTests() {
   check("真实：默认输出目录为 /d/try/wiki/<集合>/qa 约定", /\/try\/wiki\/[^/]+\/qa$/.test(s.outputDir) || s.outputDir.endsWith(path.sep + "qa"), s.outputDir);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "wiki-qa-real-"));
   const r = await pipeline.processInput({ inputRoot: REAL_ROOT, outputDir: tmp, limit: 10, overwrite: true, writeCombined: true, log: () => {} });
-  check("真实：处理 10 条、10 个 QA 文件、51 QA", r.processedFiles === 10 && r.qaFiles === 10 && r.qaTotal === 51, JSON.stringify({ processed: r.processedFiles, files: r.qaFiles, total: r.qaTotal }));
-  check("真实：overview 索引 + 1 部", r.overview && r.overview.index === "overview.md" && r.overview.part_count === 1 && r.overview.qa_total === 51, JSON.stringify(r.overview));
+  check("真实：处理 10 条、10 个 QA 文件、50 QA（ACCOBAMS 列表导语合并后 51→50）", r.processedFiles === 10 && r.qaFiles === 10 && r.qaTotal === 50, JSON.stringify({ processed: r.processedFiles, files: r.qaFiles, total: r.qaTotal }));
+  check("真实：overview 索引 + 1 部", r.overview && r.overview.index === "overview.md" && r.overview.part_count === 1 && r.overview.qa_total === 50, JSON.stringify(r.overview));
   check("真实：overview 分部文件存在", r.overview && r.overview.parts.every((f) => fs.existsSync(path.join(tmp, f))), JSON.stringify(r.overview && r.overview.parts));
   const ov1Path = path.join(tmp, "overview1.md");
   const ov1 = fs.existsSync(ov1Path) ? fs.readFileSync(ov1Path, "utf8") : "";

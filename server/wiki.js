@@ -12,13 +12,14 @@
  *   - 术语表页面（Definitions of coastal terms 等，### 词条）
  *   - 作者框 / reviewer 框 / 参考文献 / See also / Related articles / 图片说明 / 公式表
  *
- * 本模块只做确定性解析，不调用 LLM，不生成 thinking。
+ * 本模块做确定性解析、清洗、段落切分与确定性模板基线（--no-llm）；
+ * 可选 LLM 生成层在 server/llm-qa.js 中复用 prepareArticle/segments。不生成 thinking。
  * 杂乱内容（作者框、参考表、链接区、图片、纯公式框、空章节）在清洗阶段丢弃。
  */
 
 const crypto = require("crypto");
 const questions = require("./questions");
-const { formatQuestion, formatAnswer, leakage } = require("./format");
+const { formatQuestion, formatAnswer, leakage, sanitizeAnswer } = require("./format");
 const { splitParagraphs, shouldKeepParagraph } = require("./paragraphs");
 
 const MIN_DEF = 10;
@@ -41,6 +42,9 @@ const STOPWORDS = {
   fr: new Set(
     "le la les de des du et en un une pour dans est sur par avec que qui ne pas au aux ce cette ces sont être avoir plus ou mais son sa ses leur leurs il elle nous vous ils".split(" ")
   ),
+  zh: new Set(
+    "的 了 和 是 在 有 与 及 或 而 但 被 将 为 对 中 上 下 不 也 可 以 及其 一个 一种 这个 那个 这些 那些 以及 因为 所以".split(" ")
+  ),
 };
 
 function wordTokens(s) {
@@ -51,7 +55,11 @@ function wordTokens(s) {
 
 /** 粗略语言判定：en / nl / fr，无法判定时返回 en */
 function detectLanguage(text) {
-  const words = wordTokens(String(text || "").slice(0, 8000));
+  const sample = String(text || "").slice(0, 8000);
+  const cjk = (sample.match(/[\u3400-\u9fff]/g) || []).length;
+  const latin = (sample.match(/[A-Za-z]/g) || []).length;
+  if (cjk >= 20 && cjk > latin * 0.5) return "zh";
+  const words = wordTokens(sample);
   if (!words.length) return "en";
   const scores = {};
   for (const lang of ["en", "nl", "fr"]) {
@@ -160,24 +168,44 @@ function mapScript(content, map) {
   return out;
 }
 
+/** Convert LaTeX delimiters used by Scholarpedia (\(...\), \\[...\\]) to $...$. */
+function normalizeLatexDelimiters(text) {
+  let t = String(text || "");
+  const toMath = (inner) =>
+    String(inner || "")
+      .replace(/\\tag\{[^}]*\}/g, "")
+      .replace(/\\displaystyle\s*/g, "")
+      .trim();
+  t = t.replace(/\\\\\(([\s\S]*?)\\\\\)/g, (_m, c) => (toMath(c) ? "$" + toMath(c) + "$" : ""));
+  t = t.replace(/\\\(([\s\S]*?)\\\)/g, (_m, c) => (toMath(c) ? "$" + toMath(c) + "$" : ""));
+  t = t.replace(/\\\\\[([\s\S]*?)\\\\\]/g, (_m, c) => (toMath(c) ? "$$" + toMath(c) + "$$" : ""));
+  t = t.replace(/\\\[([\s\S]*?)\\\]/g, (_m, c) => (toMath(c) ? "$$" + toMath(c) + "$$" : ""));
+  return t;
+}
+
 /** 清洗一行/一段 wiki 文本（保留数学为 $…$） */
 function cleanInline(text) {
-  const math = maskMath(String(text || ""));
+  const math = maskMath(normalizeLatexDelimiters(text));
   let s = math.text;
   s = decodeEntities(s);
   s = stripHtmlTags(s);
   s = stripWikiLinks(s);
   s = stripTemplates(s);
-  // markdown 链接 → 显示文字；裸 URL 不作为答案内容（来源链接保留在 source.page_url）
-  s = s.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+  // markdown images / links → display text; empty links removed
+  s = s.replace(/!\[[^\]]*\]\([^)]*\)/g, "");
+  s = s.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
   s = s.replace(/\bhttps?:\/\/[^\s)）」]+/gi, "");
+  // markdown emphasis (bold / italic underscore)
+  s = s.replace(/\*\*([^*]+)\*\*/g, "$1");
+  s = s.replace(/__([^_]+)__/g, "$1");
+  s = s.replace(/(^|[\s(])_([^_\s][^_]*?)_(?=\s|[.,;:!?)]|$)/g, "$1$2");
   // 图表/公式/章节引用与 See also 交叉引用（答案不依赖论文/维基来源结构）
   s = s.replace(/\([^()]*(?:\b(?:Figures?|Fig\.?|Tables?|Equations?|Eq\.?|Sections?|Chapters?)\s*\d+[^()]*)\)/gi, "");
   s = s.replace(/\b(?:Figure|Fig\.?|Table|Equation|Eq\.?)\s*\d+[a-z]?(?:\s*[,\-–—]\s*\d+[a-z]?)*\b/gi, "");
   s = s.replace(/\b(?:Section|Chapter)\s+\d+(?:\.\d+)*\b/gi, "");
   s = s.replace(/\b(?:See also|Zie ook|Voir aussi)\s*:\s*[^.\n]*\.?/gi, "");
   // 页面/网站元信息不作为答案内容
-  s = s.replace(/\bFurther details[^.]*?(?:\.|$)/gi, "");
+  s = s.replace(/\bFurther details\b[^\n]*/gi, "");
   s = s.replace(/\b(?:available|found|see)\s+(?:on|at)?\s*the\s+(?:web\s*site|website)[^.]*?(?:\.|$)/gi, "");
   s = s.replace(/\b(?:web\s*site|website)\b[^.]*?(?:\.|$)/gi, "");
   // 文献/作者-年份引用（题名来源仍保留在 source 中）
@@ -216,17 +244,20 @@ function cleanHeading(text) {
 
 function parseSourceHeader(text, manifestEntry, sourceFile) {
   const raw = String(text || "");
-  const m = raw.match(/^<!--\s*来源:\s*(.*?)\s*·\s*(https?:\/\/\S+)\s*·\s*revid\s*(\d+)\s*·\s*抓取\s*([^>]+?)\s*-->/m);
+  const commentMatch = raw.match(/^<!--([\s\S]*?)-->/);
+  const comment = commentMatch ? commentMatch[1] : "";
   let wiki = "";
   let url = "";
   let revid = null;
   let captured = "";
-  if (m) {
-    wiki = m[1].trim();
-    url = m[2].trim();
-    revid = Number(m[3]);
-    captured = m[4].trim();
-  }
+  const labelMatch = comment.match(/(?:来源|來源|source)\s*[:：]\s*([^·]+)/i);
+  if (labelMatch) wiki = labelMatch[1].trim();
+  const urlMatch = comment.match(/https?:\/\/[^\s·]+/i);
+  if (urlMatch) url = urlMatch[0].replace(/[.,;]$/, "");
+  const revMatch = comment.match(/(?:revid|revision|修订|修訂|版本)\s*[:：]?\s*(\d+)/i);
+  if (revMatch) revid = Number(revMatch[1]);
+  const capMatch = comment.match(/(?:抓取|retrievedAt|retrieved|采集时间|採集時間)\s*[:：]?\s*([^·]+)/i);
+  if (capMatch) captured = capMatch[1].trim();
   if (manifestEntry) {
     if (!url && manifestEntry.url) url = manifestEntry.url;
     if (revid == null && manifestEntry.revid != null) revid = manifestEntry.revid;
@@ -248,7 +279,7 @@ function parseSourceHeader(text, manifestEntry, sourceFile) {
     revid,
     captured,
     site,
-    markdown_file: sourceFile || (manifestEntry && manifestEntry.files && manifestEntry.files.markdown) || "",
+    markdown_file: sourceFile || (manifestEntry && ((manifestEntry.files && manifestEntry.files.markdown) || manifestEntry.markdown)) || "",
   };
 }
 
@@ -396,7 +427,9 @@ function extractDefinitionBoxes(lines) {
 // ---------------------------------------------------------------------------
 
 const NOISE_HEADING_RE =
-  /^(?:references?|referenties?|bibliography|bibliografie|bibliographie|literature cited|works cited|sources|bronnen|geraadpleegde bronnen|(?:les\s+)?r[ée]f[ée]rences?|notes\s+et\s+r[ée]f[ée]rences?|sources cit[ée]es|see also|see also:|related articles?|articles? (?:li[ée]s|associ[ée]s|connexes)|external links?|liens externes|externe links?|internal links?|links internes|interne links?|further reading|suggested reading|meer weten|pour en savoir plus|lectures? suppl[ée]mentaires?|disclaimer|avertissement|acknowledg(?:e)?ments?|dankwoord|remerciements|about the authors?|over de auteurs?|à propos des auteurs?|how to cite|hoe verwijzen naar deze pagina|citer cette page|cite this page|citation|categories?|cat[ée]gories?|categorie(?:n|ën)?|licen[cs]e|copyright|auteursrecht|author contributions?|contributors?|wetenschappelijke naam|scientific name|gallery|galerie|afbeeldingen|photos?|article reviewed by|zie ook|voir aussi)\b/i;
+  /^(?:references?|referenties?|bibliography|bibliografie|bibliographie|literature cited|works cited|sources|bronnen|geraadpleegde bronnen|(?:les\s+)?r[ée]f[ée]rences?|notes\s+et\s+r[ée]f[ée]rences?|sources cit[ée]es|see also|see also:|related articles?|articles? (?:li[ée]s|associ[ée]s|connexes)|external links?|liens externes|externe links?|internal links?|links internes|interne links?|further reading|suggested reading|meer weten|pour en savoir plus|lectures? suppl[ée]mentaires?|disclaimer|avertissement|acknowledg(?:e)?ments?|dankwoord|remerciements|about the authors?|over de auteurs?|à propos des auteurs?|how to cite|hoe verwijzen naar deze pagina|citer cette page|cite this page|citation|categories?|cat[ée]gories?|categorie(?:n|ën)?|licen[cs]e|copyright|auteursrecht|author contributions?|contributors?|wetenschappelijke naam|scientific name|gallery|galerie|afbeeldingen|photos?|article reviewed by|zie ook|voir aussi|contents?|table of contents)\b/i;
+const NOISE_HEADING_ZH_RE =
+  /^(?:参考文献|參考文獻|参考资料|參考資料|参见|參見|參考|参考|另见|另見|外部链接|外部連結|外部連接|分类|分類|扩展阅读|延伸阅读|延伸閱讀|注释|註釋|脚注|註腳|相关条目|相關條目|目录|目錄|维基百科|維基百科|教学目标|教學目標|学习目标|學習目標|更新说明|更新說明|访问方式|訪問方式|适用对象|適用對象|先修知识|先修知識)(?:\s|$)/i;
 
 const NOISE_LINE_RES = [
   /^The main author of this article/i,
@@ -423,10 +456,21 @@ const NOISE_LINE_RES = [
   /^Voir aussi\s*[:：]/i,
   /^Related articles?\s*[:：]/i,
   /^References?\s*[:：]\s*$/i,
+  /^_See_\s+/i,
+  /^See\s+\S+\s*[,.]?$/i,
+  /^[-*]\s*(?:来源|來源|模块\s*ID|模块ID|主題|主题|类型|类型|语言|語言|发布时间|發佈時間|时长|時長|关键词|關鍵詞|原站路径|原站路徑|全文状态|全文狀態)\s*[:：]/i,
+  /^[-*]\s*(?:Source|Module ID|Topic|Type|Language|Published|Duration|Keywords|Original path|Full text)\s*:/i,
+  /^Dr\.\s+.*\bwas invited on\b/i,
+  /^_(?:See|See also|Compare)_\s+/i,
+  /^-{3,}$/,
+  /^\*{3,}$/,
+  /^\*?\[(?:查|论|論|编|編|參|参|閱|阅)\]\s*[:：]/,
+  /^\*\[(?:查|论|論|编|編)\]/,
 ];
 
 function isNoiseHeading(h) {
-  return NOISE_HEADING_RE.test(String(h || "").trim());
+  const heading = String(h || "").trim();
+  return NOISE_HEADING_RE.test(heading) || NOISE_HEADING_ZH_RE.test(heading);
 }
 
 function isNoiseLine(line) {
@@ -520,6 +564,9 @@ function cleanWikiLines(lines, options = {}) {
   const out = [];
   let inFence = false;
   let inComment = false;
+  let inKeywords = false;
+  const META_BULLET_RE =
+    /^[-*]\s*(来源|來源|模块\s*ID|模块ID|主題|主题|类型|類型|语言|語言|发布时间|發佈時間|时长|時長|关键词|關鍵詞|原站路径|原站路徑|全文状态|全文狀態|Source|Module ID|Topic|Type|Language|Published|Duration|Keywords|Original path|Full text)\s*[:：]/i;
   for (let i = 0; i < sourceLines.length; i++) {
     const raw = sourceLines[i];
     const t = raw.trim();
@@ -536,21 +583,34 @@ function cleanWikiLines(lines, options = {}) {
       if (!/-->/.test(raw)) inComment = true;
       continue;
     }
+    const metaMatch = t.match(META_BULLET_RE);
+    if (metaMatch) {
+      inKeywords = /^(?:关键词|關鍵詞|Keywords)$/i.test(metaMatch[1].replace(/\s+/g, ""));
+      continue;
+    }
+    if (inKeywords) {
+      // COMET keyword lists may be split across blank lines without bullets.
+      if (!t) continue;
+      if (!/[.!?。！？]/.test(t)) continue;
+      inKeywords = false;
+    }
     if (!t) {
       out.push("");
       continue;
     }
     if (/^\|/.test(t)) continue;
     if (/^\+[-+]+\+?$/.test(t)) continue;
-    if (isNoiseLine(raw)) continue;
+    const lineText = t.replace(/^>\s?/, "");
+    if (isNoiseLine(raw) || isNoiseLine(lineText)) continue;
     // 纯图片/图注/占位块
     if (/^\[!.*\]$/.test(t)) continue;
     if (/^\[image\b/i.test(t)) continue;
     if (/^(?:--|\s*--\s*--)\s*$/.test(t)) continue;
-    const cleaned = cleanInline(t);
+    const cleaned = cleanInline(lineText);
     if (!cleaned) continue;
     // 清洗后仍可能残留的作者/图注行
     if (isNoiseLine(cleaned)) continue;
+    if (/^See\s+[A-Za-z][\w-]+(?:\s+balance)?\s*[,.]?$/i.test(cleaned)) continue;
     out.push(cleaned);
   }
   // 合并空行，去掉首尾空白
@@ -559,7 +619,7 @@ function cleanWikiLines(lines, options = {}) {
 }
 
 function wordCount(s) {
-  return (String(s || "").match(/[A-Za-zÀ-ÿ0-9\u4e00-\u9fff]+/g) || []).length;
+  return (String(s || "").match(/[A-Za-zÀ-ÿ0-9]+|[\u3400-\u9fff]/g) || []).length;
 }
 
 function meaningful(text, minChars, minWords) {
@@ -659,6 +719,7 @@ function shortHash(s) {
  * 构建 overview 用的“清理后源条目”块，按文档顺序：
  *   Lead → 定义框 → 章节（噪声章节/References 等不进入）
  * 块的 id 与 extractWikiQAs 的 source.block_id 对齐，供 overview 高亮映射。
+ * 每个块带 paragraphs（与提取阶段使用同一 splitParagraphs 分组），供 QA 按 paragraph_index 定位。
  */
 function extractSourceBlocks(md) {
   const doc = parseDocument(md);
@@ -677,11 +738,12 @@ function extractSourceBlocks(md) {
       heading: "Definition of " + d.term,
       term: d.term,
       text: d.text,
+      paragraphs: [d.text],
       line: d.line,
     });
   };
   if (lead) {
-    blocks.push({ id: "lead", kind: "lead", heading: "Lead", text: lead, line: 0 });
+    blocks.push({ id: "lead", kind: "lead", heading: "Lead", text: lead, paragraphs: splitParagraphs(lead), line: 0 });
   }
   const assigned = new Set();
   const takeDefs = (from, to, include) => {
@@ -709,6 +771,7 @@ function extractSourceBlocks(md) {
         level: sec.level,
         path: sec.path,
         text: sec.body,
+        paragraphs: splitParagraphs(sec.body),
         line: sec.start,
       });
     }
@@ -718,62 +781,47 @@ function extractSourceBlocks(md) {
   return blocks;
 }
 
-/**
- * 核心提取。
- * @param {string} md
- * @param {object} opts {fileStem, relFile, wikiRoot?, manifestEntry?, options?}
- * @returns {object}
- */
-function extractWikiQAs(md, opts = {}) {
-  const o = opts.options || {};
-  const minDef = Number(o.minDefinitionChars) || MIN_DEF;
-  const minLead = Number(o.minLeadChars) || MIN_LEAD;
-  const minSection = Number(o.minSectionChars) || MIN_SECTION;
-  const minTerm = Number(o.minTermChars) || MIN_TERM;
-  const maxAnswer = Number(o.maxAnswerChars) || MAX_ANSWER;
-  const maxQa = Number(o.maxQaPerArticle) || 0;
-  const includeDefs = o.includeDefinitions !== false;
-  const includeLead = o.includeLead !== false;
-  const includeSections = o.includeSections !== false;
-  const includeGlossary = o.includeGlossary !== false;
-  const langFilter = String(o.language || "all").toLowerCase();
+/** 中文段落按字符长度更短地判断阈值（200 个中文字符已是长段落）。 */
+function effectiveMinChars(lang, base) {
+  const n = Math.max(0, Number(base) || 0);
+  if (String(lang || "").toLowerCase() === "zh") return Math.max(20, Math.round(n * 0.5));
+  return n;
+}
 
-  const doc = parseDocument(md);
-  const title = doc.title || String(opts.fileStem || "wiki").replace(/\.md$/i, "");
-  const language = detectLanguage(title + "\n" + String(md || "").slice(0, 8000));
-  if (langFilter && langFilter !== "all" && language !== langFilter) {
-    return {
-      title,
-      language,
-      questionLanguage: language,
-      source: parseSourceHeader(md, opts.manifestEntry, opts.relFile),
-      qas: [],
-      skipReasons: ["language_filtered"],
-      stats: {
-        definitions: 0,
-        lead: 0,
-        sections: 0,
-        terms: 0,
-        skippedSections: 0,
-        skippedParagraphs: 0,
-        formatRejected: 0,
-        answerFormatRejected: 0,
-        leakageRejected: 0,
-        qas: 0,
-      },
-    };
+/** 取同章节相邻段落作为指代消解上下文（前文优先，限长）。 */
+function neighborContext(paras, idx, beforeMax = 1400, afterMax = 500) {
+  const before = [];
+  let used = 0;
+  for (let k = idx - 1; k >= 0 && used < beforeMax; k--) {
+    const t = String(paras[k] || "");
+    if (!t) continue;
+    const remain = beforeMax - used;
+    if (t.length > remain) {
+      before.unshift(t.slice(t.length - remain));
+      used = beforeMax;
+      break;
+    }
+    before.unshift(t);
+    used += t.length + 2;
   }
-  const qLang = questions.questionLanguageFor(language, o.questionLanguage);
-  const glossary = isGlossaryPage(title);
-  const allDefs = extractDefinitionBoxes(doc.lines);
-  const defs = includeDefs ? allDefs : [];
-  // Prefer the page's single definition term as the scientific subject; this keeps
-  // abbreviations such as "6PPD" / "CDDT" and corrects download-title truncations.
-  const subject = allDefs.length === 1 ? allDefs[0].term || questions.normalizeTitleSubject(title) : questions.normalizeTitleSubject(title);
-  const qas = [];
-  const skipReasons = [];
-  const usedQuestions = new Set();
-  const stats = {
+  const after = [];
+  used = 0;
+  for (let k = idx + 1; k < paras.length && used < afterMax; k++) {
+    const t = String(paras[k] || "");
+    if (!t) continue;
+    const remain = afterMax - used;
+    if (t.length > remain) {
+      after.push(t.slice(0, remain));
+      break;
+    }
+    after.push(t);
+    used += t.length + 2;
+  }
+  return { before: before.join("\n\n"), after: after.join("\n\n") };
+}
+
+function zeroStats() {
+  return {
     definitions: 0,
     lead: 0,
     sections: 0,
@@ -785,115 +833,139 @@ function extractWikiQAs(md, opts = {}) {
     leakageRejected: 0,
     qas: 0,
   };
+}
 
-  const pick = (spec, answer) => questions.pickQuestion(spec, usedQuestions, answer);
+function incrementStats(stats, seg) {
+  if (!stats || !seg) return;
+  if (seg.sourceField === "definition" || seg.kind === "definition") stats.definitions++;
+  else if (seg.sourceField === "lead") stats.lead++;
+  else if (seg.sourceField === "term") stats.terms++;
+  else stats.sections++;
+}
 
-  const addQas = (baseQuestion, answer, meta) => {
-    if (!baseQuestion || !String(answer || "").trim()) return 0;
-    const parts = splitAnswer(answer, maxAnswer);
-    const allowed = [title, subject, meta.subject, meta.term, meta.section].filter(Boolean);
-    let added = 0;
-    parts.forEach((part, idx) => {
-      const q = parts.length > 1 ? `${baseQuestion} (part ${idx + 1}/${parts.length})` : baseQuestion;
-      const qf = formatQuestion(q);
-      const af = formatAnswer(part);
-      const lk = leakage(q, part, allowed);
-      if (!qf.ok) {
-        stats.formatRejected++;
-        return;
-      }
-      if (!af.ok) {
-        stats.answerFormatRejected++;
-        return;
-      }
-      if (!lk.ok) {
-        stats.leakageRejected++;
-        return;
-      }
-      qas.push({
-        id: "",
-        kind: meta.kind,
-        question: q,
-        answer: part,
-        section: meta.section || "",
-        part: parts.length > 1 ? idx + 1 : null,
-        parts: parts.length > 1 ? parts.length : null,
-        sourceField: meta.sourceField || meta.kind,
-        sectionLevel: meta.sectionLevel || null,
-        blockId: meta.blockId || "",
-        formatCheck: { ok: qf.ok, hits: qf.hits },
-        answerFormatCheck: { ok: af.ok, hits: af.hits },
-        leakageCheck: { ok: lk.ok, longest: lk.longest },
-      });
-      added++;
-    });
-    return added;
-  };
+/**
+ * 把文章解析为待生成 QA 的段落段（segments）。
+ * 同一份解析既供确定性模板（--no-llm 基线）使用，也供 LLM 生成层使用；
+ * segment 带 blockId / paragraphIndex / 同章节上下文，保证 overview 可定位。
+ */
+function prepareArticle(md, opts = {}) {
+  const o = opts.options || {};
+  const minDef = Number(o.minDefinitionChars) || MIN_DEF;
+  const minLead = Number(o.minLeadChars) || MIN_LEAD;
+  const minSection = Number(o.minSectionChars) || MIN_SECTION;
+  const minTerm = Number(o.minTermChars) || MIN_TERM;
+  const includeDefs = o.includeDefinitions !== false;
+  const includeLead = o.includeLead !== false;
+  const includeSections = o.includeSections !== false;
+  const includeGlossary = o.includeGlossary !== false;
+  const langFilter = String(o.language || "all").toLowerCase();
 
-  // 1) Definition boxes (all boxes, wherever they appear) — one paragraph each.
+  const doc = parseDocument(md);
+  const title = doc.title || String(opts.fileStem || "wiki").replace(/\.md$/i, "");
+  const language = detectLanguage(title + "\n" + String(md || "").slice(0, 8000));
+  const source = parseSourceHeader(md, opts.manifestEntry, opts.relFile);
+  if (langFilter && langFilter !== "all" && language !== langFilter) {
+    return {
+      filtered: true,
+      title,
+      language,
+      questionLanguage: language,
+      source,
+      subject: title,
+      glossary: false,
+      segments: [],
+      stats: zeroStats(),
+      opts: { ...o, maxAnswerChars: Number(o.maxAnswerChars) || MAX_ANSWER },
+    };
+  }
+  const qLang = questions.questionLanguageFor(language, o.questionLanguage);
+  const glossary = isGlossaryPage(title);
+  const allDefs = extractDefinitionBoxes(doc.lines);
+  const defs = includeDefs ? allDefs : [];
+  const subject =
+    allDefs.length === 1
+      ? allDefs[0].term || questions.normalizeTitleSubject(title)
+      : questions.normalizeTitleSubject(title);
+  const stats = zeroStats();
+  const segments = [];
+
+  // 1) Definition boxes
   for (const d of defs) {
     if (!meaningful(d.text, minDef, 2)) continue;
-    const q = pick(
-      {
-        language: qLang,
-        kind: "definition",
-        category: "definition",
-        title,
-        subject: d.term || subject,
-        heading: "Definition",
-        headingTopic: "definition",
-        term: d.term || subject,
-      },
-      d.text
-    );
-    if (!q) continue;
-    const n = addQas(q, d.text, {
+    segments.push({
       kind: "definition",
-      section: "Definition",
       sourceField: "definition",
+      section: "Definition",
+      sectionLevel: null,
       blockId: "definition:" + d.line,
+      paragraphIndex: 0,
       subject: d.term || subject,
       term: d.term || subject,
+      text: d.text,
+      questionKind: "definition",
+      category: "definition",
+      heading: "Definition",
+      headingType: "generic",
+      headingTopic: "definition",
+      domain: "definition",
+      questionHeading: "",
+      contextBefore: "",
+      contextAfter: "",
+      keepDeterministic: true,
+      llmCandidate: true,
     });
-    stats.definitions += n;
   }
 
-  // 2) Lead — one QA per substantive paragraph; short intro/transition paragraphs skipped.
-  if (includeLead) {
-    const lead = stripLeadingShortBlocks(cleanWikiLines(doc.leadLines, o));
-    for (const p of splitParagraphs(lead)) {
-      const category = questions.classifyParagraph(p, { kind: "lead", title, heading: "Lead", headingType: "generic", domain: "lead" });
-      if (!shouldKeepParagraph(p, { kind: "lead", category, minChars: minLead })) {
-        stats.skippedParagraphs++;
-        continue;
-      }
-      const q = pick(
-        {
-          language: qLang,
-          kind: "lead",
-          category,
-          title,
-          subject,
-          heading: "Lead",
-          headingTopic: "lead",
-          term: subject,
-        },
-        p
-      );
-      if (!q) continue;
-      const n = addQas(q, p, {
-        kind: "lead",
-        section: "Lead",
-        sourceField: "lead",
-        blockId: "lead",
-        subject,
-        term: subject,
-      });
-      stats.lead += n;
+  // 2) Lead — short glossary/encyclopedia entries (AMS etc.) keep the first
+  //    substantive lead paragraph as a definition even when < minLeadChars.
+  const lead = includeLead ? stripLeadingShortBlocks(cleanWikiLines(doc.leadLines, o)) : "";
+  const leadParas = splitParagraphs(lead);
+  const substantiveSection = doc.sections.some(
+    (sec) => !isNoiseHeading(sec.heading) && cleanWikiLines(sec.bodyLines, o).trim().length > 0
+  );
+  const shortEntry = !allDefs.length && !substantiveSection;
+  const leadMinNormal = effectiveMinChars(language, minLead);
+  const leadMin = shortEntry ? Math.min(leadMinNormal, 60) : leadMinNormal;
+  let keptLead = false;
+  leadParas.forEach((p, idx) => {
+    const transition = questions.isTransitionParagraph(p);
+    const category = questions.classifyParagraph(p, { kind: "lead", title, heading: "Lead", headingType: "generic", domain: "lead" });
+    const shortDef = !keptLead && !allDefs.length && shortEntry && p.length >= 30 && !/[:：]\s*$/.test(p) && /[.!?。！？]/.test(p);
+    let keep = false;
+    if (!transition) {
+      if (shortDef) keep = meaningful(p, 20, 1);
+      else keep = shouldKeepParagraph(p, { kind: "lead", category, minChars: leadMin });
     }
-  }
+    if (!keep) stats.skippedParagraphs++;
+    const llmCandidate = !transition && p.trim().length >= 30;
+    if (keep) keptLead = true;
+    if (!keep && !llmCandidate) return;
+    const nb = neighborContext(leadParas, idx);
+    segments.push({
+      kind: keep ? (shortDef ? "definition" : "lead") : "lead",
+      sourceField: "lead",
+      section: "Lead",
+      sectionLevel: null,
+      blockId: "lead",
+      paragraphIndex: idx,
+      subject,
+      term: subject,
+      text: p,
+      questionKind: shortDef ? "definition" : "lead",
+      category: shortDef ? "definition" : category,
+      heading: "Lead",
+      headingType: "generic",
+      headingTopic: "lead",
+      domain: "lead",
+      questionHeading: "",
+      contextBefore: nb.before,
+      contextAfter: nb.after,
+      keepDeterministic: keep,
+      llmCandidate,
+    });
+  });
 
-  // 3) Sections / glossary terms — one QA per substantive paragraph.
+  // 3) Sections / glossary terms
   if (includeSections || (includeGlossary && glossary)) {
     for (const sec of doc.sections) {
       if (isNoiseHeading(sec.heading)) {
@@ -914,23 +986,25 @@ function extractWikiQAs(md, opts = {}) {
       const headingType = questions.headingTypeOf(sec.heading);
       const domain = questions.detectDomain(title, sec.heading);
       const headingTopic = questions.normalizeHeadingTopic(sec.heading);
-      let sectionAdded = 0;
-      let sectionTerms = 0;
-      for (const p of splitParagraphs(body)) {
+      const paras = splitParagraphs(body);
+      let sectionKept = false;
+      paras.forEach((p, idx) => {
         let questionKind = "section";
         let label = "section";
         let category = "general";
         let qSubject = subject;
         let filterKind = "section";
-        let minChars = minSection;
+        let minChars = effectiveMinChars(language, minSection);
+        let isTerm = false;
 
         if (termSection) {
+          isTerm = true;
           questionKind = "term";
           label = "term";
           category = "general";
           qSubject = sec.heading;
           filterKind = "term";
-          minChars = minTerm;
+          minChars = effectiveMinChars(language, minTerm);
         } else if (/^\?/.test(sec.heading.trim()) || /\?$/.test(sec.heading.trim())) {
           questionKind = "question";
           label = "section";
@@ -940,7 +1014,7 @@ function extractWikiQAs(md, opts = {}) {
           label = "introduction";
           category = questions.classifyLead(p);
           filterKind = "lead";
-          minChars = minLead;
+          minChars = effectiveMinChars(language, minLead);
         } else if (/^(?:definition|definitie|définition|definitions?)$/i.test(sec.heading)) {
           questionKind = "definition";
           label = "definition";
@@ -955,53 +1029,156 @@ function extractWikiQAs(md, opts = {}) {
           });
         }
 
-        if (termSection) {
-          if (!meaningful(p, minTerm, 3)) {
-            stats.skippedParagraphs++;
-            continue;
-          }
-        } else if (!shouldKeepParagraph(p, { kind: filterKind, category, minChars })) {
-          stats.skippedParagraphs++;
-          continue;
-        }
+        let keep = false;
+        if (termSection) keep = meaningful(p, minChars, 3);
+        else keep = shouldKeepParagraph(p, { kind: filterKind, category, minChars });
+        if (!keep) stats.skippedParagraphs++;
 
-        const q = pick(
-          {
-            language: qLang,
-            kind: questionKind,
-            category,
-            title,
-            subject: qSubject,
-            heading: sec.heading,
-            headingTopic,
-            term: termSection ? sec.heading : qSubject,
-            questionHeading: questionKind === "question" ? questionHeadingText(sec.heading) : "",
-          },
-          p
-        );
-        if (!q) continue;
-        const n = addQas(q, p, {
-          kind: label,
+        if (
+          keep &&
+          category === "general" &&
+          questionKind === "section" &&
+          headingType === "topic" &&
+          headingTopic &&
+          headingTopic.length >= 3 &&
+          domain !== "chemical"
+        ) {
+          category = "heading_general";
+        }
+        const llmCandidate = !questions.isTransitionParagraph(p) && p.trim().length >= 30;
+        if (!keep && !llmCandidate) return;
+        if (keep) sectionKept = true;
+        const nb = neighborContext(paras, idx);
+        segments.push({
+          kind: keep ? label : "section",
+          sourceField: isTerm ? "term" : "section",
           section: pathText || sec.heading,
-          sourceField: termSection ? "term" : "section",
           sectionLevel: sec.level,
           blockId: "section:" + sec.start,
+          paragraphIndex: idx,
           subject: qSubject,
           term: termSection ? sec.heading : qSubject,
+          text: p,
+          questionKind,
+          category,
+          heading: sec.heading,
+          headingType,
+          headingTopic,
+          domain,
+          questionHeading: questionKind === "question" ? questionHeadingText(sec.heading) : "",
+          contextBefore: nb.before,
+          contextAfter: nb.after,
+          keepDeterministic: keep,
+          llmCandidate,
         });
-        sectionAdded += n;
-        if (label === "term") sectionTerms += n;
-      }
-      if (sectionAdded) {
-        stats.sections += sectionAdded - sectionTerms;
-        stats.terms += sectionTerms;
-      } else {
-        stats.skippedSections++;
-      }
+      });
+      if (!sectionKept) stats.skippedSections++;
     }
   }
 
-  // 4) Deduplicate: same question → keep longest answer; same normalized answer → keep first.
+  return {
+    filtered: false,
+    title,
+    language,
+    questionLanguage: qLang,
+    source,
+    subject,
+    glossary,
+    doc,
+    allDefs,
+    segments,
+    stats,
+    opts: { ...o, maxAnswerChars: Number(o.maxAnswerChars) || MAX_ANSWER },
+  };
+}
+
+function segmentSpec(prep, seg) {
+  return {
+    language: prep.questionLanguage,
+    kind: seg.questionKind,
+    category: seg.category,
+    title: prep.title,
+    subject: seg.subject,
+    heading: seg.heading,
+    headingTopic: seg.headingTopic,
+    term: seg.term,
+    questionHeading: seg.questionHeading,
+  };
+}
+
+function allowedPhrasesFor(prep, seg) {
+  return [prep.title, prep.subject, seg.subject, seg.term, seg.section, seg.heading].filter(Boolean);
+}
+
+function pushRejected(rejected, seg, reason, text) {
+  if (!Array.isArray(rejected)) return;
+  rejected.push({
+    section: seg.section || "",
+    block_id: seg.blockId || "",
+    paragraph_index: seg.paragraphIndex != null ? seg.paragraphIndex : null,
+    reason,
+    text: String(text || "").slice(0, 260),
+  });
+}
+
+/** Shared QA gate + entry builder (used by deterministic baseline and LLM layer). */
+function gateAndBuildQa({ qas, baseQuestion, answer, seg, prep, stats, rejected, generator = "rules", modelId = "", evidenceQuotes = [], strict = false, extraChecks = null }) {
+  if (!baseQuestion || !String(answer || "").trim()) return 0;
+  const maxAnswer = Number(prep.opts.maxAnswerChars) || MAX_ANSWER;
+  const parts = splitAnswer(answer, maxAnswer);
+  const allowed = allowedPhrasesFor(prep, seg);
+  let added = 0;
+  parts.forEach((rawPart, idx) => {
+    const q = parts.length > 1 ? `${baseQuestion} (part ${idx + 1}/${parts.length})` : baseQuestion;
+    const part = sanitizeAnswer(rawPart);
+    if (!part) return;
+    const qf = formatQuestion(q);
+    const af = formatAnswer(part);
+    const lk = leakage(q, part, allowed);
+    if (!qf.ok) {
+      stats.formatRejected++;
+      pushRejected(rejected, seg, "formatCheck: " + qf.hits.join("；"), part);
+      return;
+    }
+    if (!af.ok) {
+      stats.answerFormatRejected++;
+      pushRejected(rejected, seg, "answerFormatCheck: " + af.hits.join("；"), part);
+      return;
+    }
+    if (!lk.ok) {
+      stats.leakageRejected++;
+      pushRejected(rejected, seg, "leakageCheck: longest=" + lk.longest, part);
+      return;
+    }
+    qas.push({
+      id: "",
+      kind: seg.kind,
+      question: q,
+      answer: part,
+      section: seg.section || "",
+      part: parts.length > 1 ? idx + 1 : null,
+      parts: parts.length > 1 ? parts.length : null,
+      sourceField: seg.sourceField || seg.kind,
+      sectionLevel: seg.sectionLevel || null,
+      blockId: seg.blockId || "",
+      paragraphIndex: seg.paragraphIndex != null ? seg.paragraphIndex : null,
+      evidenceQuotes: evidenceQuotes || [],
+      generator,
+      modelId: modelId || "",
+      formatCheck: { ok: true, hits: [] },
+      answerFormatCheck: { ok: true, hits: [] },
+      leakageCheck: { ok: true, longest: lk.longest },
+      ...(extraChecks || {}),
+    });
+    incrementStats(stats, seg);
+    added++;
+  });
+  return added;
+}
+
+function finalizeArticle(prep, qas, rejected = [], opts = {}, extra = {}) {
+  const stats = prep.stats;
+  // Deduplicate: same question → keep longest answer; same normalized answer → keep first.
   const seenQ = new Map();
   const seenA = new Set();
   const deduped = [];
@@ -1019,39 +1196,80 @@ function extractWikiQAs(md, opts = {}) {
     deduped.push(q);
   }
 
-  // 5) Cap per article (0 = unlimited); keep definition/lead first, then document order.
   let finalQas = deduped;
+  const maxQa = Number(prep.opts.maxQaPerArticle) || 0;
+  const skipReasons = [];
   if (maxQa > 0 && finalQas.length > maxQa) {
     finalQas = finalQas.slice(0, maxQa);
     skipReasons.push("max_qa_per_article_capped");
   }
 
-  // 6) IDs: stable per source file, readable slug + short path hash; no thinking fields.
-  const fileKey = String(opts.relFile || opts.fileStem || title);
-  const idBase = `${slugify(opts.fileStem || title)}-${shortHash(fileKey)}`;
-  finalQas = finalQas.map((q, idx) => ({
-    ...q,
-    id: `${idBase}-q${idx + 1}`,
-  }));
+  const fileKey = String(opts.relFile || opts.fileStem || prep.title);
+  const idBase = `${slugify(opts.fileStem || prep.title)}-${shortHash(fileKey)}`;
+  finalQas = finalQas.map((q, idx) => ({ ...q, id: `${idBase}-q${idx + 1}` }));
 
   stats.qas = finalQas.length;
   if (!finalQas.length && !skipReasons.length) {
-    if (stats.formatRejected + stats.answerFormatRejected + stats.leakageRejected > 0) {
+    if (extra && extra.llm) {
+      skipReasons.push(rejected.length ? "llm_no_accepted_qa" : "no_extractable_content");
+    } else if (stats.formatRejected + stats.answerFormatRejected + stats.leakageRejected > 0 || rejected.length > 0) {
       skipReasons.push("format_or_leakage_rejected");
     } else {
       skipReasons.push("no_extractable_content");
     }
   }
-
-  return {
-    title,
-    language,
-    questionLanguage: qLang,
-    source: parseSourceHeader(md, opts.manifestEntry, opts.relFile),
+  const out = {
+    title: prep.title,
+    language: prep.language,
+    questionLanguage: prep.questionLanguage,
+    source: prep.source,
     qas: finalQas,
     skipReasons,
     stats,
+    rejectedParagraphs: rejected.slice(),
   };
+  if (extra && extra.llm) {
+    out.llm = extra.llm;
+    out.stats.llm = extra.llm;
+  }
+  return out;
+}
+
+/** 核心提取（确定性模板基线，--no-llm）。 */
+function extractWikiQAs(md, opts = {}) {
+  const prep = prepareArticle(md, opts);
+  if (prep.filtered) {
+    return {
+      title: prep.title,
+      language: prep.language,
+      questionLanguage: prep.questionLanguage,
+      source: prep.source,
+      qas: [],
+      skipReasons: ["language_filtered"],
+      stats: prep.stats,
+      rejectedParagraphs: [],
+    };
+  }
+  const qas = [];
+  const rejected = [];
+  const usedQuestions = new Set();
+  for (const seg of prep.segments) {
+    if (!seg.keepDeterministic) continue;
+    const q = questions.pickQuestion(segmentSpec(prep, seg), usedQuestions, seg.text);
+    if (!q) continue;
+    gateAndBuildQa({
+      qas,
+      baseQuestion: q,
+      answer: seg.text,
+      seg,
+      prep,
+      stats: prep.stats,
+      rejected,
+      generator: "rules",
+      strict: false,
+    });
+  }
+  return finalizeArticle(prep, qas, rejected, opts);
 }
 
 /** 将提取结果组装为 qa-r / q-a-factual 兼容的 JSONL 行（不含 thinking / model 调用） */
@@ -1079,10 +1297,18 @@ function buildQaRows(article, opts = {}) {
       part: q.part || null,
       parts: q.parts || null,
       block_id: q.blockId || "",
+      paragraph_index: q.paragraphIndex != null ? q.paragraphIndex : null,
+      generator: q.generator || "rules",
+      model_id: q.modelId || "",
+      evidence_quotes: q.evidenceQuotes || [],
     },
+    evidence_quotes: q.evidenceQuotes || [],
     formatCheck: q.formatCheck || { ok: true, hits: [] },
     answerFormatCheck: q.answerFormatCheck || { ok: true, hits: [] },
     leakageCheck: q.leakageCheck || { ok: true, longest: 0 },
+    ...(q.residueCheck ? { residueCheck: q.residueCheck } : {}),
+    ...(q.evidenceCheck ? { evidenceCheck: q.evidenceCheck } : {}),
+    ...(q.sentenceCheck ? { sentenceCheck: q.sentenceCheck } : {}),
   }));
 }
 
@@ -1108,6 +1334,13 @@ module.exports = {
   splitAnswer,
   slugify,
   shortHash,
+  prepareArticle,
+  segmentSpec,
+  allowedPhrasesFor,
+  gateAndBuildQa,
+  pushRejected,
+  incrementStats,
+  finalizeArticle,
   extractWikiQAs,
   extractSourceBlocks,
   buildQaRows,
