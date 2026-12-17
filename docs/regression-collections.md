@@ -3,7 +3,7 @@
 - 时间：2026-12-17
 - 模型：DeepSeek Flash（`deepseek-flash`，本地 `server/state.json` 配置；judge 默认 `deepseek-chat`，随后切换到 OpenCode Go `deepseek-v4.1-flash`）
 - 抽样：`scripts/regress-collections.js` 默认每集合 5 条（可 `--select "集合=文件1|文件2"` 覆盖）；**Scholarpedia 已从任务列表显式排除**（`EXCLUDED_COLLECTIONS`），空集合自动跳过
-- 归档结果：`/Users/xsc/d/try/wiki/<集合>/qa-sample-5entries/`（本轮 30 条目 / 267 QA；每集合还含 `manifest.json`、`qa-all.jsonl`、`overview*.md`）
+- 抽样结果已合并进 `/Users/xsc/d/try/wiki/<集合>/qa/`（与全量结果重叠的条目以抽样实验结果直接覆盖；原 `qa-sample-5entries/` 目录已清理）。
 - 回归记录：`/Users/xsc/d/try/wiki/regression-manifest.json`（旧一轮 14 条目记录）；新一轮全量执行记录见 `all-wikis-manifest.json`
 
 ## 统计（5 条/集合抽样，30 条目 / 267 QA）
@@ -21,7 +21,7 @@
 - 267/267 行 `source.generator=llm`、`source.model_id` 非空、`source.knowledge_type/time_sensitivity` 非空；ID 与问题全部唯一。
 - 267 条 QA 均带 `evidence_quotes`、`block_id`、`paragraph_index`、`chunk_index/chunk_count`。
 - 上表拒绝原因由 `manifest.json` 的 `rejection_reason_counts` 归一化统计；`regress-collections.js` 的 `CANONICAL_REASONS` 亦固定列出 `time_sensitivity`、`stability_*`、`judge_timeless`、`judge_trivial` 等类别（本轮为 0 也显式输出）。
-- 首轮 10 条确定性基线归档：`/Users/xsc/d/try/wiki/costal wiki/qa-round1-rules/`。
+- 首轮 10 条确定性基线已合并进 `/Users/xsc/d/try/wiki/costal wiki/qa/`（原 `qa-round1-rules/` 目录已清理）。
 
 ## 验收点核对
 
@@ -50,5 +50,5 @@
 | **合计** | **3309/5646** | **2513** | **11663** | 待处理 2337 条目 |
 
 - 整理命令：`node scripts/consolidate-outputs.js`（不调用 LLM，重建每集合 `qa-all.jsonl` / `manifest.json` / `overview*.md`，写出 `/Users/xsc/d/try/wiki/SUMMARY.md` 与 `all-wikis-manifest.json`；同时生成 100 条金标候选 `gold-set/gold-set.jsonl`）。
-- 旧一轮 14 条目回归归档：`/Users/xsc/d/try/wiki/overview-regression-round3.md` 与 `regression-manifest-round3.json`；每集合旧的 5 条抽样输出保留在 `<集合>/qa-sample-5entries/`。
+- 旧一轮 14 条目回归归档：`/Users/xsc/d/try/wiki/overview-regression-round3.md` 与 `regression-manifest-round3.json`；每集合旧的 5 条抽样输出已合并进 `<集合>/qa/`。
 - 所有已生成 QA 均为 `generator=llm`、`model_id=deepseek-v4.1-flash`、`time_sensitivity=stable`，无坏行、无规则回退。

@@ -263,7 +263,7 @@ LLM 顶层设置：`llm.enabled / concurrency / verify / fallbackToRules / maxIt
 | 中文维基百科 | 自由表面；副熱帶高氣壓帶 |
 | Encyclopedia of Atmospheric Sciences / Encyclopedia of Ocean Sciences | 空集合，自动跳过 |
 
-每个集合输出到 `/Users/xsc/d/try/wiki/<集合>/qa`（含各自的 manifest、qa-all、overview）；本轮全部结果汇总为单文件 `/Users/xsc/d/try/wiki/overview.md`，以及 `/Users/xsc/d/try/wiki/regression-manifest.json`。首轮 10 条确定性基线已归档在 `/Users/xsc/d/try/wiki/costal wiki/qa-round1-rules/`。
+每个集合输出到 `/Users/xsc/d/try/wiki/<集合>/qa`（含各自的 manifest、qa-all、overview）；本轮全部结果汇总为单文件 `/Users/xsc/d/try/wiki/overview.md`，以及 `/Users/xsc/d/try/wiki/regression-manifest.json`。首轮 10 条确定性基线已合并进 `/Users/xsc/d/try/wiki/costal wiki/qa/`（与后续抽样/全量结果重叠的条目，以后续实验结果直接覆盖）。
 
 **本轮回归结果（DeepSeek Flash，7 个非空集合 / 14 个条目 / 93 QA）：**
 
