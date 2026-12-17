@@ -423,8 +423,11 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
         const ev = evaluateItem(prep, seg, item);
         if (!ev.ok) {
           retryReason = ev.reason;
-          if (ev.retryable) break;
-          reject(ev.reason, ev.snippet);
+          // Do not discard later items from the same response just because one
+          // item failed a retryable gate (e.g. one leaky question while its
+          // sibling items are valid). Retry the whole response only when
+          // nothing was accepted.
+          if (!ev.retryable) reject(ev.reason, ev.snippet);
           continue;
         }
         if (verify) {

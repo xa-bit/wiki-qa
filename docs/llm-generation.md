@@ -77,11 +77,11 @@
 2. 标签：`knowledge_type` 落在允许集合（未知归 `other`）；`time_sensitivity` 必须合法且为 `stable`。
 3. `evidence_quotes`：1–5 条（提示词建议 1–3），每条 6–500 字符，是目标段落或上下文的逐字连续子串（空白归一化），至少一条来自目标段落。
 4. 问题：`formatQuestion`（无来源/文档导航）、`checkResidue`（无悬空指代）。
-5. 答案：`normalizeMathDelimiters` 统一 `\(...\)→$...$` / `\[...\]→$$...$$`；`sanitizeAnswer` 清理作者-年份/编号/DOI/URL；`formatAnswer`、`checkResidue`、`sentenceComplete`（完整句）、`explicitSubject`（显式主语开头）、`isTautological`（非同义反复）。
+5. 答案：清洗阶段先把 MediaWiki `[math]`（含 `[\[math\]...]` 转义形式）还原为 `$...$`，再统一 `\(...\)→$...$` / `\[...\]→$$...$$`；公式内的 Markdown 转义（`\_`、`\^`、`\<` 等）会还原为合法 LaTeX；`sanitizeAnswer` 清理作者-年份/编号/DOI/URL；`formatAnswer`、`checkResidue`、`sentenceComplete`（完整句）、`explicitSubject`（显式主语开头）、`isTautological`（非同义反复）。
 6. `checkStability`：文本不得命中相对时间、年份个案、机构行为、新闻/报告、教育/课程提示；`checkOrganizationActor`（机构职能/覆盖/运营，条目标题/别名是机构时豁免）、`checkHistoricalEvent`（历史/成立事件）、`checkCourseMeta`（课程/模块/学习目标元信息）、`checkQuestionStyle`（生硬情态问句）均须通过；命中即拒收（`stability_*` / `llm_course_meta` / `llm_question_style`）。
 7. 可选 judge（默认开启）：`faithful / self_contained / answerable / timeless / non_trivial / scientific_knowledge / natural_language` 均不得为 false；`question_quality` / `answer_quality` 低于 4 拒收；拒收原因细分为 `judge_timeless`、`judge_trivial`、`judge_unfaithful`、`judge_self_contained`、`judge_answerable`、`judge_not_scientific`、`judge_unnatural`、`judge_question_quality`、`judge_answer_quality` 等。
-8. `leakage`：去除标题/别名/术语/章节等允许词后的最长连续词重叠；英文 <7 词，中文 <18 字。
-9. 段落内最多 `maxItemsPerParagraph`（默认 3）项；未通过的 item 若可重试，带 `Correction required` 反馈（泄漏时附最长重叠短语）重试一次；judge 拒绝不重试；LLM 调用错误时可按 `fallbackToRules` 回退确定性模板（只对调用/解析错误回退，不对 `answerable:false` 回退）。
+8. `leakage`：去除标题/别名/术语/章节等允许词后的最长连续词重叠；英文 <7 词，中文 <18 字。对 `how does X change/vary as Y` 或比较类问句，若答案含问题中未出现的新增定量/比较信息（如 `stronger`、`6.27 ft`），则允许条件从句复述，不视为答案泄漏。
+9. 段落内最多 `maxItemsPerParagraph`（默认 3）项；同响应中单条 item 失败不会丢弃后续有效 item，继续评估其余 item；仅当整段没有任何可接受项且失败可重试时，才带 `Correction required` 反馈（泄漏时附最长重叠短语）重试一次；judge 拒绝不重试；LLM 调用错误时可按 `fallbackToRules` 回退确定性模板（只对调用/解析错误回退，不对 `answerable:false` 回退）。
 10. 覆盖补全 pass：首轮已接受项少于 `maxItemsPerParagraph` 且段落的知识 cue 句数大于已接受项数时，追加请求剩余稳定知识；最多 2 次尝试，带 gate 反馈；结果计入 `coveragePasses` / `coverageAdded` / `coverageErrors`。
 
 ## 提取与去重

@@ -19,6 +19,7 @@
 const fs = require("fs");
 const path = require("path");
 const { splitParagraphs } = require("./paragraphs");
+const { renderMathToHtml, looksLikeMath } = require("./math");
 
 const MAX_ENTRIES_PER_OVERVIEW = 30; // 3x the previous limit of 10 entries, reducing part count
 const MAX_CHARS_PER_OVERVIEW = 150000; // source + QA text budget (3x the previous 50K), reducing part count for review
@@ -42,12 +43,73 @@ function escapeHtml(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+const MATH_TOKEN_RE = /\u0002M(\d+)\u0002/g;
+
+/**
+ * Protect $...$ / $$...$$ segments and render them to MathML placeholders.
+ * Unrecognised pairs (for example currency amounts) stay literal.
+ */
+function maskMathForRender(text) {
+  const src = String(text == null ? "" : text);
+  const store = [];
+  let out = "";
+  let i = 0;
+  while (i < src.length) {
+    const ch = src[i];
+    if (
+      ch !== "$" ||
+      (i > 0 && src[i - 1] === "\\") ||
+      // US$5.17 / A$5: currency prefix, not a math delimiter.
+      (i > 0 && /[A-Za-z0-9]/.test(src[i - 1]) && /[0-9]/.test(src[i + 1] || ""))
+    ) {
+      out += ch;
+      i++;
+      continue;
+    }
+    if (src[i + 1] === "$") {
+      const end = src.indexOf("$$", i + 2);
+      if (end >= 0) {
+        const html = renderMathToHtml(src.slice(i + 2, end), true);
+        if (html) {
+          store.push(html);
+          out += `\u0002M${store.length - 1}\u0002`;
+          i = end + 2;
+          continue;
+        }
+      }
+      out += ch;
+      i++;
+      continue;
+    }
+    const end = src.indexOf("$", i + 1);
+    if (end >= 0) {
+      const tex = src.slice(i + 1, end);
+      if (looksLikeMath(tex)) {
+        const html = renderMathToHtml(tex, false);
+        if (html) {
+          store.push(html);
+          out += `\u0002M${store.length - 1}\u0002`;
+          i = end + 1;
+          continue;
+        }
+      }
+    }
+    out += ch;
+    i++;
+  }
+  return {
+    text: out,
+    restore: (escaped) => escaped.replace(MATH_TOKEN_RE, (m, idx) => (store[Number(idx)] != null ? store[Number(idx)] : m)),
+  };
+}
+
 function renderInline(text) {
-  let s = escapeHtml(text);
+  const math = maskMathForRender(text);
+  let s = escapeHtml(math.text);
   s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   s = s.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
   s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
-  return s;
+  return math.restore(s);
 }
 
 /** 轻量 Markdown→HTML：保留段落、换行、粗体、斜体、行内代码与简单列表；不处理公式渲染。 */
@@ -330,7 +392,7 @@ function renderQaCard(row, color, index) {
   return (
     `<div${qaStyle(color)}>` +
     `<div style="font-size:11px; color:#666; margin-bottom:2px;">#${index} · ${escapeHtml(tags)}</div>` +
-    `<div style="font-weight:700; margin-bottom:4px;">Q: ${escapeHtml(row.question || "")}</div>` +
+    `<div style="font-weight:700; margin-bottom:4px;">Q: ${renderInline(row.question || "")}</div>` +
     `<div><strong>A:</strong> ${mdToHtml(row.answer || "")}</div>` +
     `</div>`
   );
@@ -418,7 +480,7 @@ function renderRejectedPanel(entry) {
   const items = rejected
     .map((r) => {
       const where = [r.section || "", r.block_id || "", r.paragraph_index != null ? "paragraph " + r.paragraph_index : ""].filter(Boolean).join(" · ");
-      return `<li><strong>${escapeHtml(r.reason || "rejected")}</strong>${where ? ` <span style="color:#666;">（${escapeHtml(where)}）</span>` : ""}<div style="color:#555; margin-top:2px;">${escapeHtml(String(r.text || "").slice(0, 240))}</div></li>`;
+      return `<li><strong>${escapeHtml(r.reason || "rejected")}</strong>${where ? ` <span style="color:#666;">（${escapeHtml(where)}）</span>` : ""}<div style="color:#555; margin-top:2px;">${renderInline(String(r.text || "").slice(0, 240))}</div></li>`;
     })
     .join("");
   return (
@@ -433,7 +495,7 @@ function renderReviewNeededPanel(entry) {
   const list = Array.isArray(entry && entry.review_needed) ? entry.review_needed : [];
   if (!list.length) return "";
   const items = list
-    .map((r) => `<li><strong>${escapeHtml(r.reason || "review_needed")}</strong><div style="color:#555; margin-top:2px;">${escapeHtml(String(r.text || "").slice(0, 240))}</div></li>`)
+    .map((r) => `<li><strong>${escapeHtml(r.reason || "review_needed")}</strong><div style="color:#555; margin-top:2px;">${renderInline(String(r.text || "").slice(0, 240))}</div></li>`)
     .join("");
   return (
     `<details style="margin:0 0 18px; font-size:13px;">` +

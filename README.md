@@ -22,7 +22,7 @@
 - **确定性基线**：`--no-llm` 或未配置模型时使用模板 + 分类器 + 同一套格式/泄漏检查
 - **可追溯**：`source.block_id`、`source.paragraph_index`、`chunk_index`、`evidence_quotes`、`generator`、`model_id`、`knowledge_type`、`time_sensitivity`、`revid`、URL 等
 - **overview**：左右同色对照 + 有序编号保留 + 标签/领域/别名 + **被拒/跳过段落及原因** + `review_needed`；支持单文件聚合 `overview.md`
-- 零第三方依赖；不需要 `npm install`；不生成 `thinking` / `thinkingPlan` / `reasoning` 字段
+- 无需 `npm install`（overview 数学预览使用 vendored KaTeX 0.16.11，仅生成时转 MathML）；不生成 `thinking` / `thinkingPlan` / `reasoning` 字段
 
 ## 启动与测试
 
@@ -208,7 +208,7 @@ node scripts/export-top-overview.js --selection <selection.json>        # 回归
 - **列表**：列表导语（以 `:` 结尾）与紧随的列表/条款合并为一个段落块；有序列表保留原始编号（`<li value="3">` / `start`），不再全部显示成 `1.`。
 - **容量**：普通模式每部最多 30 个条目、源+QA 约 ≤150K 字符（含拒绝列表），超过自动拆部；单文件聚合模式不自动拆部（按需求保留全部）。
 - **跨集合汇总总览**：`try/wiki/overview.md` 由 `scripts/export-top-overview.js` 从各集合现有 `<条目>-qa.jsonl` 中确定性均匀抽取生成，每个集合最多 15 个条目；标题带 `<集合> · ` 前缀，源文件路径也带集合目录，便于识别来源；Scholarpedia 不参与。回归时可用 `--selection <selection.json>` 固定同一批条目。
-- 多级章节、列表、粗体/斜体、行内 `$...$` 做轻量 HTML 渲染；不加载外部字体/JS/KaTeX。
+- 多级章节、列表、粗体/斜体做轻量 HTML 渲染；`$...$` / `$$...$$` 在生成时用 vendored KaTeX 转为原生 MathML，预览时无需外部字体/JS/CSS；货币等非数学 `$` 保持原样。
 
 ## 解析与清洗规则（新 wiki 适配）
 
@@ -310,14 +310,17 @@ wiki-qa/
 │   ├── llm-qa.js       # LLM 生成（多原子 items）+ 门禁 + 反馈重试 + judge
 │   ├── pipeline.js     # 输入定位、manifest/qa-all/overview、文件选择、异步任务
 │   ├── overview.js     # 左右对照 overview、标签/领域/拒绝段落/review_needed、单文件聚合
+│   ├── math.js         # KaTeX → MathML（overview 数学预览；非数学 $ 不误判）
 │   └── state.js        # 设置/模型配置/LLM 解析与脱敏
 ├── scripts/
 │   ├── run-wiki-qa.js      # CLI（--llm/--no-llm/--files/--verify/--min-domain/--max-paragraph/--deadline）
 │   ├── regress-collections.js # 跨集合 5 条回归（排除 Scholarpedia）+ 拒绝原因分布 + 单文件 overview
 │   ├── sample-gold-set.js  # 约 100 条金标抽样 + 人工标注字段 + --score 统计
 │   ├── export-overview.js  # 只重建 overview*.md
+│   ├── export-top-overview.js # 从各 wiki 聚合总览（每集合 ≤15 条；--selection 固定回归条目）
 │   ├── regress-first10.js  # 对现有前 10 条输出做规则验收
 │   └── selftest.js         # 离线自测
+├── vendor/katex/       # vendored KaTeX 0.16.11（MIT；仅用于生成 MathML）
 ├── web/                # Web UI（LLM 设置、测试模型、预览被拒段落）
 └── docs/               # llm-generation / qa-rules / regression-collections / gold-set / …
 ```

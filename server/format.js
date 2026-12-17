@@ -469,7 +469,19 @@ function leakage(question, answer, allowedPhrases = []) {
   // shorter than 7 English words, so use a higher threshold for CJK text.
   const hasCjk = /[\u3400-\u9fff]/.test(q + a);
   const threshold = hasCjk ? 18 : 7;
-  return { ok: longest < threshold, longest, threshold, phrase };
+  let ok = longest < threshold;
+  // A "how does X change as Y..." question legitimately repeats the condition
+  // clause in its answer while adding the actual change/comparison (for example
+  // "becomes stronger", "over twice", "6.27 ft"). Do not treat that condition
+  // echo as answer leakage when the answer contributes a new quantitative or
+  // comparative detail.
+  if (!ok && /\b(?:how|what)\b[^?]*\b(?:change|changes|changed|vary|varies|varied|depend|depends|depended|compare|compares|compared|affect|affects|affected)\b/i.test(q)) {
+    const detailRe = /\b(?:\d[\d,.]*\s*[-–]?\s*(?:times|%|percent|km|kilometers?|kilometres?|miles?|meters?|metres?|feet|ft|days?|hours?|minutes?|years?|ka|ma|degrees?|°)?|stronger|weaker|higher|lower|greater|greatest|smaller|smallest|faster|slower|more|less|increases?|decreases?|maximum|minimum)\b/gi;
+    const details = a.match(detailRe) || [];
+    const qLower = q.toLowerCase();
+    if (details.some((d) => !qLower.includes(d.toLowerCase()))) ok = true;
+  }
+  return { ok, longest, threshold, phrase };
 }
 
 module.exports = {

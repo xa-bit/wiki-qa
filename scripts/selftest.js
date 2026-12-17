@@ -189,7 +189,49 @@ check("OpenCode Go 扫描选择最新 DeepSeek 版本", (() => {
 })());
 check("OpenCode endpoint 识别（会话 header 条件）", llmMod.isOpenCodeEndpoint("https://opencode.ai/inference/go/openai/v1") && !llmMod.isOpenCodeEndpoint("https://api.deepseek.com/v1"));
 check("泄漏检查：问题中复制答案长片段被拒", !fmt.leakage("What is the environmental fate and toxicity of benzene in marine systems?", "The environmental fate and toxicity of benzene in marine systems is a key concern.", ["benzene"]).ok);
+check(
+  "泄漏检查：变化/比较问句的条件复述且答案含新增量信息时不误判",
+  fmt.leakage(
+    "How does the strength of gravitational pull change as the distance between two objects decreases?",
+    "The pull of gravity becomes stronger as the distance between two objects decreases.",
+    ["Tides"]
+  ).ok
+);
 check("公式定界符统一：\\(…\\)→$…$，\\[…\\]→$$…$$", fmt.normalizeMathDelimiters("A \\(x+y\\) and \\[z\\].") === "A $x+y$ and $$z$$.");
+check(
+  "清洗：MediaWiki math 标签转为 $…$ 且正确还原转义",
+  (() => {
+    const cleaned = wiki.cleanInline(
+      "Modeled by [\\[math\\]\\\\displaystyle{ f(z) }\\[/math\\]], with [\\[math\\]\\\\displaystyle{ \\\\; f(z)= 1 / ( 1+e\\^{-z}) }\\[/math\\]]."
+    );
+    return cleaned.includes("$f(z)$") && cleaned.includes("e^{-z}") && !cleaned.includes("$$math$$") && !cleaned.includes("\\^");
+  })()
+);
+check(
+  "overview：$…$ 渲染为 MathML",
+  (() => {
+    const html = overview.mdToHtml("The logistic function $f(z)=1/(1+e^{-z})$ is used.");
+    return html.includes("<math") && !html.includes("$f(z)=");
+  })()
+);
+check("overview：货币 $ 不误判为数学", (() => {
+  const html = overview.mdToHtml("Damage was $243 billion (2017 dollars).");
+  return !html.includes("<math") && html.includes("$243 billion");
+})());
+check(
+  "overview：符号列表 / 函数表达式也渲染为 MathML",
+  (() => {
+    const html = overview.mdToHtml("where $H, L$ and $u(x,y,t), v(x,y,t)$ are the parameters.");
+    return (html.match(/<math/g) || []).length === 2;
+  })()
+);
+check(
+  "overview：公式尾部孤立反斜杠修复后仍能渲染",
+  (() => {
+    const cleaned = wiki.cleanInline("value [\\[math\\]\\\\displaystyle{\\ Re\\ }\\[/math\\]].");
+    return overview.mdToHtml(cleaned).includes("<math");
+  })()
+);
 check("显式主语：英文代词开头被拒", !fmt.explicitSubject("It increases salinity.").ok && fmt.explicitSubject("Salinity increases in the subtropics.").ok);
 check("显式主语：中文代词开头被拒", !fmt.explicitSubject("它会导致降水减少。").ok && fmt.explicitSubject("副热带高压会导致降水减少。").ok);
 check("稳定性门禁：相对时间被拒", !fmt.checkStability("Ocean heat content has risen over the last 30 years.").ok && !fmt.checkStability("Since 1995 the index has increased.").ok);
@@ -669,6 +711,54 @@ Ocean mixing is a type of turbulent diffusion that transfers heat and salt betwe
     "LLM 层：覆盖补全 pass 追补缺失知识点",
     llmCoverage.qas.length === 2 && llmCoverage.llm.coveragePasses >= 1 && llmCoverage.llm.coverageAdded === 1,
     JSON.stringify({ qas: llmCoverage.qas.map((q) => q.question), llm: llmCoverage.llm })
+  );
+
+  // 同一响应中一条 item 因 retryable gate 失败时，不应丢弃后续有效 item。
+  const LLM_SIBLING_MD = `<!-- 来源: wikitext/Ocean mixing.txt · https://example.org/wiki/Ocean_mixing -->
+
+# Ocean mixing
+
+## Notes
+
+Ocean mixing transfers heat and salt between water masses in the ocean. Because the ocean is stratified, mixing requires energy input from winds and tides.
+`;
+  llmClient.chatCompletion = async () =>
+    JSON.stringify({
+      answerable: true,
+      items: [
+        {
+          question: "What transfers heat and salt between water masses in the ocean?",
+          answer: "Ocean mixing transfers heat and salt between water masses in the ocean.",
+          evidence_quotes: ["Ocean mixing transfers heat and salt between water masses in the ocean."],
+          knowledge_type: "mechanism",
+          time_sensitivity: "stable",
+          subject: "Ocean mixing",
+        },
+        {
+          question: "Why does ocean mixing require energy input from winds and tides?",
+          answer: "Ocean mixing requires energy input from winds and tides because the ocean is stratified.",
+          evidence_quotes: ["Because the ocean is stratified, mixing requires energy input from winds and tides."],
+          knowledge_type: "mechanism",
+          time_sensitivity: "stable",
+          subject: "Ocean mixing",
+        },
+      ],
+      reason: "",
+    });
+  const llmSibling = await llmQa.extractWikiQAsLlm(LLM_SIBLING_MD, { fileStem: "Ocean mixing", relFile: "markdown/Ocean mixing.md" }, {
+    enabled: true,
+    generator: { endpoint: "http://mock/v1", modelId: "mock-gen" },
+    concurrency: 1,
+    retries: 0,
+    verify: false,
+    maxItemsPerParagraph: 3,
+    fallbackToRules: false,
+  });
+  llmClient.chatCompletion = origChat;
+  check(
+    "LLM 层：单条 retryable 失败不丢弃同响应其它有效 QA",
+    llmSibling.qas.length === 1 && /require energy input from winds and tides/.test(llmSibling.qas[0].question),
+    JSON.stringify(llmSibling.qas.map((q) => q.question))
   );
 
   // overview-only 重生成：清理旧 overview 文件，保留 test-record 等其他文件

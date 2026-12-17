@@ -137,7 +137,25 @@ function maskMath(s) {
   t = t.replace(/\\\[/g, "[").replace(/\\\]/g, "]").replace(/\\\\/g, "\\");
   const store = [];
   const push = (m, content) => {
-    store.push(String(content || "").trim());
+    let c = String(content || "").trim();
+    // MediaWiki-to-markdown exports often escape math punctuation (e.g. \_,
+    // \^, \<, \[), the ellipsis as \...., and a leading tilde as \~.  Undo
+    // those markdown escapes so the formula is valid LaTeX for previews.
+    c = c
+      .replace(/\\\^/g, "^")
+      .replace(/\\_/g, "_")
+      .replace(/\\\*/g, "*")
+      .replace(/\\</g, "<")
+      .replace(/\\>/g, ">")
+      .replace(/\\\[/g, "[")
+      .replace(/\\\]/g, "]")
+      .replace(/\\'/g, "'")
+      .replace(/\\\.{2,}/g, "\\ldots ")
+      .replace(/\\~/g, "\\sim ");
+    // A trailing "\ " spacing command loses its space when the tag content is
+    // trimmed, leaving a lone backslash that breaks KaTeX. Drop it.
+    c = c.replace(/(^|[^\\])\\$/, "$1");
+    store.push(c);
     return TOKEN_OPEN + (store.length - 1) + TOKEN_CLOSE;
   };
   const patterns = [
@@ -186,8 +204,11 @@ function normalizeLatexDelimiters(text) {
 
 /** 清洗一行/一段 wiki 文本（保留数学为 $…$） */
 function cleanInline(text) {
-  const math = maskMath(normalizeLatexDelimiters(text));
-  let s = math.text;
+  // Mask MediaWiki [math] blocks before normalizing LaTeX delimiters: escaped
+  // variants like "[\math]..." contain "\[" / "\]" that would otherwise be
+  // mistaken for display-math delimiters and mangled into "$$".
+  const math = maskMath(text);
+  let s = normalizeLatexDelimiters(math.text);
   s = decodeEntities(s);
   s = stripHtmlTags(s);
   s = stripWikiLinks(s);
