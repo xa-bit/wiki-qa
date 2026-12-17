@@ -9,6 +9,7 @@
  *
  * 用法：
  *   node scripts/export-top-overview.js [--root DIR] [--max-per-wiki 15]
+ *        [--selection FILE]（按指定条目清单输出，用于回归固定同一批条目）
  */
 
 const fs = require("fs");
@@ -82,11 +83,16 @@ function buildAggregateEntry({ collection, qaDir, manifest, entry, rows }) {
 function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log("用法: node scripts/export-top-overview.js [--root DIR] [--max-per-wiki 15]");
+    console.log("用法: node scripts/export-top-overview.js [--root DIR] [--max-per-wiki 15] [--selection FILE]");
     return;
   }
   const root = path.resolve(String(args.root || DEFAULT_ROOT));
   const maxPerWiki = Math.max(1, Number(args["max-per-wiki"]) || DEFAULT_MAX_PER_WIKI);
+  let fixedSelection = null;
+  if (args.selection) {
+    const raw = JSON.parse(fs.readFileSync(path.resolve(String(args.selection)), "utf8"));
+    fixedSelection = raw.collections || raw;
+  }
 
   const collections = fs
     .readdirSync(root, { withFileTypes: true })
@@ -109,7 +115,14 @@ function main() {
       const rows = readJsonl(file);
       if (rows.length) eligible.push({ entry, rows });
     }
-    const chosen = pickEvenly(eligible, maxPerWiki);
+    let chosen = pickEvenly(eligible, maxPerWiki);
+    if (fixedSelection && fixedSelection[collection]) {
+      const wanted = fixedSelection[collection]
+        .map((x) => (typeof x === "string" ? x : x && (x.file || x.source_file)))
+        .filter(Boolean);
+      const wantedSet = new Set(wanted);
+      chosen = eligible.filter((x) => wantedSet.has(x.entry.source_file)).slice(0, maxPerWiki);
+    }
     for (const item of chosen) {
       aggregate.push(buildAggregateEntry({ collection, qaDir, manifest, entry: item.entry, rows: item.rows }));
     }

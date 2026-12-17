@@ -589,6 +589,7 @@ function isCaptionLine(t, site) {
   if (!hasCjk) {
     if (/^(?:Figure|Fig\.?|Photo|Image|Caption|Diagram|Map|Chart)\b\s*\d*/i.test(s)) return true;
     if (/\b(?:infographic|photo credit|image credit|download image)\b/i.test(s) && s.length <= 120) return true;
+    if (/^\([^)]*\b(?:photo|image|figure|fig\.?|credit|©)\b[^)]*\)$/i.test(s)) return true;
   }
   return false;
 }
@@ -627,15 +628,31 @@ const NOAA_TEASER_RES = [
   /\b(?:internship|Hollings scholar|EPP\/MSI Scholar|NOAA['’]s)\b/i,
 ];
 
+const COURSE_DESCRIPTION_START_RE =
+  /^(?:This|The)\s+(?:[A-Za-z0-9.'-]+\s+){0,6}(?:lesson|module|webcast|presentation|training|tutorial|workshop|briefing|lecture)\b/i;
+const COURSE_DESCRIPTION_COURSE_RE = /^(?:This|The|Our)\s+(?:[A-Za-z0-9.'-]+\s+){0,3}course\b(?!\s+of\b)/i;
+const COURSE_DESCRIPTION_ACTIVITY_RE = /^This\s+(?:exercise|activity)\b/i;
+const COURSE_DESCRIPTION_LEAD_RE =
+  /^(?:(?:By|At)\s+the\s+end\s+of\s+this\s+(?:lesson|module|course)|(?:The|This)\s+(?:goal|purpose|aim|objective|intent)\s+of\s+(?:this|the)\s+(?:training\s+)?(?:lesson|module|course|webcast|presentation|exercise|series)|(?:In|During)\s+this\s+(?:lesson|module|course|webcast|presentation|training|exercise)|This\s+(?:is\s+)?(?:part\s+of|a\s+recreation|based\s+on|a\s+shorter\s+companion|the\s+(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|latest|new|\d+(?:st|nd|rd|th)?)\s+(?:in\s+a\s+series|lesson|module|course)))\b/i;
+
+/** Course / module / lesson description paragraphs are not scientific knowledge. */
+function isCourseDescriptionParagraph(text) {
+  const t = String(text || "").trim();
+  if (!t) return false;
+  return (
+    COURSE_DESCRIPTION_START_RE.test(t) ||
+    COURSE_DESCRIPTION_COURSE_RE.test(t) ||
+    COURSE_DESCRIPTION_ACTIVITY_RE.test(t) ||
+    COURSE_DESCRIPTION_LEAD_RE.test(t)
+  );
+}
+
 function isTeaserParagraph(p, site) {
   const t = String(p || "").trim();
   if (!t) return false;
   if (SITE_NOISE_PARAGRAPH_RES.some((re) => re.test(t))) return true;
   if (/noaa\.gov/i.test(String(site || "")) && NOAA_TEASER_RES.some((re) => re.test(t))) return true;
-  if (/meted\.ucar\.edu/i.test(String(site || "")) && /^(?:This lesson|The module|Upon completion|After completing)/.test(t)) {
-    // Keep the summary sentence if it also states scientific content; only drop pure administrative lesson descriptions.
-    if (!/\b(?:are|is|were|was|controlled|occurs?|driven|causes?|forms?|result)\b/i.test(t.replace(/^This (?:lesson|module)[^.]*\./, ""))) return false;
-  }
+  if (isCourseDescriptionParagraph(t)) return true;
   return false;
 }
 
@@ -1709,6 +1726,7 @@ module.exports = {
   isNearDuplicateQa,
   isFormulaFragment,
   isCaptionLine,
+  isCourseDescriptionParagraph,
   looksLikeMathLost,
   segmentSpec,
   allowedPhrasesFor,

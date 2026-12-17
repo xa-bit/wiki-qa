@@ -15,9 +15,9 @@
 核心约定：
 
 - **每段最多 3 个原子 QA**（主命题优先；列表导语与列表项合并为一个段落块；长段落按句群切分 `chunk_index/chunk_count`；只有单段超 `maxAnswerChars` 才拆 `part i/n`）
-- **知识稳定性**：只导出定义/机制/关系/定量/分类/监管等稳定知识；机构作主语、新闻/报告、绑定年份事件、相对时间、成员名单、学习目标、同义反复由确定性门禁 + 提示词 + judge（`timeless` / `non_trivial`）多层拦截；无法判定的规则冲突写入 manifest `review_needed`
+- **知识稳定性**：只导出定义/机制/关系/定量/分类/监管等稳定知识；机构/机构服务中心作为主语及其职能/覆盖范围/运营、历史成立事件、新闻/报告、绑定年份事件、相对时间、成员名单、学习目标、课程/模块简介、同义反复由确定性门禁 + 提示词 + judge（`timeless` / `scientific_knowledge` / `non_trivial`）多层拦截；无法判定的规则冲突写入 manifest `review_needed`
 - **LLM 生成**：每段输出 `items`（1–3 条）`{question, answer, evidence_quotes, knowledge_type, time_sensitivity, subject}`；`time_sensitivity` 必须为 `stable`；答案必须以明确主体开头（拒绝 `It/This/它` 开头）
-- **确定性门禁**：evidence 逐字校验、问题自含、答案无引用/悬空指代/完整句/显式主语/同义反复、稳定性、问题答案泄漏检查；不通过可带反馈重试一次；judge 默认开启且使用与生成不同的模型（`deepseek-chat`）
+- **确定性门禁**：evidence 逐字校验、问题自含、答案无引用/悬空指代/完整句/显式主语/同义反复、稳定性、问题答案泄漏检查、机构/历史/课程元信息、问题自然度检查；不通过可带反馈重试一次；judge 默认开启且检查 `scientific_knowledge` / `natural_language` 与质量分
 - **领域过滤与清洗**：条目级 0–3 领域相关性打分（海洋/海岸=3、气象/气候=2、边缘=1、无关=0），默认 `minDomainScore=2`；站点级清洗（NOAA 卡片/课程提示、中文图注、公式定界符、缺失空格、`math_lost`）
 - **确定性基线**：`--no-llm` 或未配置模型时使用模板 + 分类器 + 同一套格式/泄漏检查
 - **可追溯**：`source.block_id`、`source.paragraph_index`、`chunk_index`、`evidence_quotes`、`generator`、`model_id`、`knowledge_type`、`time_sensitivity`、`revid`、URL 等
@@ -49,6 +49,7 @@ node scripts/sample-gold-set.js --score
 npm run regress -- --input "/Users/xsc/d/wiki/costal wiki" --limit 10   # 检查现有前 10 条输出
 npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只重建 overview*.md
 npm run overview:all                                                    # 从各集合现有结果重建 try/wiki/overview.md（每集合最多 15 个条目）
+node scripts/export-top-overview.js --selection <selection.json>        # 回归时固定同一批条目
 ```
 
 ### LLM 配置（`server/state.json`，已 .gitignore）
@@ -76,7 +77,7 @@ npm run overview:all                                                    # 从各
 }
 ```
 
-- 提示词唯一来源是项目根目录 **`prompts.md`**（分节标记 `<!-- prompt: wiki_qa_generate | language: en -->` 与 `wiki_qa_judge`；运行时读取，改完即生效）。占位符缺失会直接报错。
+- 提示词唯一来源是项目根目录 **`prompts.md`**（分节标记 `<!-- prompt: wiki_qa_generate | language: en -->`、`wiki_qa_judge`、`wiki_qa_coverage`；运行时读取，改完即生效）。占位符缺失会直接报错。
 - 参考来源：`chunks-q-factual` 的自含/防来源导航/防答案泄漏规则与基本定义问风格；`q-a-factual` 的 source/citation leakage 控制。
 - API Key 只保存在本地 `server/state.json`（被 `.gitignore` 忽略）或环境中的模型配置；**不会写入 manifest 或日志**（回归脚本写出 manifest 前会检查并拒绝含 `apiKey/api_key` 字段）。
 - CLI 默认读取 `state.json` 的模型配置（便于回归复现）；`--no-llm` 强制确定性基线。提取参数支持 `--entry-concurrency`、`--min-domain`、`--max-paragraph`、`--deadline` 等。
@@ -94,11 +95,13 @@ npm run overview:all                                                    # 从各
       · answerable=false → 记录到「被拒/跳过段落及原因」，不产出 QA
       · knowledge_type 合法；time_sensitivity 必须为 stable（time_bound/volatile 拒收）
       · evidence_quotes 必须是目标段落或上下文的逐字连续子串，且至少一条来自目标段落
-      · 问题：来源独立、无文档/图表/章节导航、无悬空指代、无答案泄漏
+      · 问题：来源独立、无文档/图表/章节导航、无悬空指代、无答案泄漏、自然语言风格（拒绝 awkward modal 等生硬问法）
       · 答案：完整句、显式主语开头（拒绝 It/This/它）、非同义反复、无作者-年份/DOI/URL（自动剥离）、无来源引用、
               无悬空指代、问题-答案最长连续词重叠阈值（英文 7 词；中文 18 字）
-      · 稳定性：相对时间、年份个案、机构作主语、新闻/报告、教育/课程提示一律拒收
-      · judge 复核（默认开启，模型与生成不同）：faithful / self_contained / answerable / timeless / non_trivial
+      · 稳定性：相对时间、年份个案、机构/服务中心作主语及其职能/覆盖/运营、机构成立事件、新闻/报告、课程/模块简介、教育/课程提示一律拒收
+      · 课程简介：前置过滤以课程/模块介绍开头的段落；后置拒绝任何课程/模块/学习目标/主题清单式 QA
+      · judge 复核（默认开启）：faithful / self_contained / answerable / timeless / non_trivial / scientific_knowledge / natural_language，并按 question_quality / answer_quality 分数把关
+  → 覆盖补全：段落含多个知识 cue 但首轮抽取不足时，追加请求缺失的稳定知识点（带泄漏短语反馈重试）；答案可合并同段/上下文直接相关的稳定事实
   → 不通过可带 rejection feedback 重试 1 次；LLM 调用错误时可按 fallbackToRules 回退规则模板
   → 每段最多 3 条原子 QA；近似语义去重、稳定 ID、写入 rows + manifest + overview
 ```
@@ -204,14 +207,14 @@ npm run overview:all                                                    # 从各
 - **被拒段落 / 人工判定**：每个条目下方可展开 `<details>被拒 / 跳过段落及原因（N）</details>` 与 `<details>需人工判定 / 规则冲突（N）</details>`（`review_needed`），列出 reason、section/block_id/paragraph_index 与文本片段。
 - **列表**：列表导语（以 `:` 结尾）与紧随的列表/条款合并为一个段落块；有序列表保留原始编号（`<li value="3">` / `start`），不再全部显示成 `1.`。
 - **容量**：普通模式每部最多 30 个条目、源+QA 约 ≤150K 字符（含拒绝列表），超过自动拆部；单文件聚合模式不自动拆部（按需求保留全部）。
-- **跨集合汇总总览**：`try/wiki/overview.md` 由 `scripts/export-top-overview.js` 从各集合现有 `<条目>-qa.jsonl` 中确定性均匀抽取生成，每个集合最多 15 个条目；标题带 `<集合> · ` 前缀，源文件路径也带集合目录，便于识别来源；Scholarpedia 不参与。
+- **跨集合汇总总览**：`try/wiki/overview.md` 由 `scripts/export-top-overview.js` 从各集合现有 `<条目>-qa.jsonl` 中确定性均匀抽取生成，每个集合最多 15 个条目；标题带 `<集合> · ` 前缀，源文件路径也带集合目录，便于识别来源；Scholarpedia 不参与。回归时可用 `--selection <selection.json>` 固定同一批条目。
 - 多级章节、列表、粗体/斜体、行内 `$...$` 做轻量 HTML 渲染；不加载外部字体/JS/KaTeX。
 
 ## 解析与清洗规则（新 wiki 适配）
 
 - **语言**：en / nl / fr / zh 检测（CJK 比例）；中文问题使用中文模板（`什么是…？` / `…有什么重要意义？` 等）；阈值对中文按字符缩放（`minLeadChars` 等 ×0.5）。
 - **AMS 短词条**：无定义框且无实质章节时，首段作为定义（不低于 30 字符且含句末标点），不再因 `minLeadChars=200` 整段丢失；`_See_ ...` / `_compare_ ...` 交叉引用行排除；blockquote `>` 标记剥离；公式定界符统一；公式丢失段落（如 `absolute angular momentum`）跳过并记录 `math_lost`。
-- **COMET MetEd**：`来源 / 模块 ID / 主题 / 类型 / 语言 / 发布时间 / 时长 / 关键词 / 原站路径 / 全文状态` 元数据行及跨空行的关键词续行跳过；`教学目标 / 更新说明 / 访问方式` 章节视为噪声跳过；摘要段保留（LLM 提示词要求从课程摘要中提取科学知识）。
+- **COMET MetEd**：`来源 / 模块 ID / 主题 / 类型 / 语言 / 发布时间 / 时长 / 关键词 / 原站路径 / 全文状态` 元数据行及跨空行的关键词续行跳过；`教学目标 / 更新说明 / 访问方式` 章节视为噪声跳过；以课程/模块/lesson/webcast 介绍开头的摘要段前置丢弃，其余摘要段保留但后置拦截任何课程/模块介绍式 QA。
 - **Scholarpedia**：完全不参与实验（保留通用 LaTeX 归一化与领域打分能力，但所有运行、回归、聚合脚本均排除该集合）。
 - **NOAA（JetStream / Resource Collections）**：推荐卡片/teaser 段、`Learning Lesson:`、`Take it to the MAX!`、Education Connection、图片说明/credit 不进入 QA。
 - **中文维基**：`参考文献 / 参见 / 另見 / 外部連結 / 分类 / 目录` 等噪声章节跳过；`*[查]: …` 等模板导航行跳过；中文图注/图片说明（`在这张…`、`如图…`、`自水面下观察…` 等）不进入标题/正文；表格残留过滤。
@@ -223,7 +226,7 @@ npm run overview:all                                                    # 从各
 - `formatCheck`（问题）：来源独立性、无 `according to the passage/text` / `in this chapter` / `Figure 1` / `Section 3` / 中文「文中/本段/本章」等。
 - `answerFormatCheck`（答案）：来源引用、作者-年份、编号引用、DOI/URL；答案先经 `sanitizeAnswer` 清理可识别引用，再判断剩余来源叙事。
 - `leakageCheck`：问题与答案的最长连续词重叠（移除标题/别名/术语/章节名等允许词后）；英文阈值 7 词，中文 18 字（CJK 按字计 token）。
-- 新增 LLM 门禁：`checkResidue`（preceding/following paragraph、described above、上述/上一段/以下事项等悬空指代）、`sentenceComplete`（首字母/中文/数字起始 + 句末标点）、`explicitSubject`（禁止 It/This/它 开头）、`checkStability`（相对时间/年份个案/机构作主语/新闻/课程提示）、`isTautological`、`evidenceCheck`（逐字子串校验）、judge `timeless` / `non_trivial`。
+- 新增 LLM 门禁：`checkResidue`（preceding/following paragraph、described above、上述/上一段/以下事项等悬空指代）、`sentenceComplete`（首字母/中文/数字起始 + 句末标点）、`explicitSubject`（禁止 It/This/它 开头）、`checkStability`（相对时间/年份个案/机构作主语/新闻/课程提示）、`checkOrganizationActor`（机构职能/覆盖/运营，条目标题是机构时豁免）、`checkHistoricalEvent`（历史成立事件/年份事件）、`checkCourseMeta`（课程/模块/学习目标元信息）、`checkQuestionStyle`（生硬情态问句）、`isTautological`、`evidenceCheck`（逐字子串校验）、judge `timeless` / `scientific_knowledge` / `natural_language` / `non_trivial`。
 - 领域过滤：`server/domain.js` 条目级 0–3 打分，默认 `minDomainScore=2`（3 海洋/海岸、2 气象/气候、1 边缘、0 无关）；写回 manifest 与 overview。
 - 详见 `docs/qa-rules.md` 与 `docs/llm-generation.md`。
 
@@ -287,14 +290,14 @@ LLM 顶层设置：`llm.enabled / concurrency / verify / fallbackToRules / maxIt
 
 ## 测试
 
-`npm test`：**137 passed, 0 failed, 0 skipped**（离线，不联网；含合成新 wiki 结构适配、列表合并、中文、清洗新规则、稳定性/显式主语/领域打分/长段切分/近似去重、别名全称、overview 单文件、LLM mock 多原子 items + judge timeless 拒收、真实 Coastal Wiki 前 10 条确定性基线）。
+`npm test`：**150 passed, 0 failed, 0 skipped**（离线，不联网；含合成新 wiki 结构适配、列表合并、中文、清洗新规则、稳定性/机构/历史/课程/自然度门禁、覆盖补全 pass、显式主语/领域打分/长段切分/近似去重、别名全称、overview 单文件、LLM mock 多原子 items + judge 拒收、真实 Coastal Wiki 前 10 条确定性基线）。
 
 ## 项目结构
 
 ```text
 wiki-qa/
 ├── package.json
-├── prompts.md          # LLM 提示词唯一来源（generate / judge）
+├── prompts.md          # LLM 提示词唯一来源（generate / coverage / judge）
 ├── server/
 │   ├── index.js        # 端口 3223 API / 静态服务 / llm-test
 │   ├── wiki.js         # 解析、清洗、prepareArticle/segments、确定性基线、ID/来源

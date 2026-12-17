@@ -239,6 +239,171 @@ const STABILITY_PATTERNS = [
   },
 ];
 
+/** Organization / agency / service names that act as institutional subjects. */
+const ORGANIZATION_REFERENCE_PATTERNS = [
+  /\b(?:NOAA|NASA|IPCC|NWS|NTWC|PTWC|USGS|FEMA|WMO|UNESCO|NHC|WPC|SPC|NCEP)\b/i,
+  /\b(?:U\.S\.|US|United States|National|Federal|International|World|Global|Regional|Pacific|Atlantic)\b[^?.!]{0,100}\b(?:cent(?:er|re)s?|agenc(?:y|ies)|administrations?|services?|institutes?|offices?|bureaus?|departments?|organizations?|programs?|projects?|companies|company|associations?|societies?|foundations?|commissions?|councils?|committees?|unions?)\b/i,
+  /\b(?:warning\s+cent(?:er|re)s?|tsunami\s+warning\s+cent(?:er|re)s?|weather\s+service|forecast\s+office|research\s+cent(?:er|re)s?)\b/i,
+];
+
+const ORGANIZATION_ACTOR_PATTERNS = [
+  /\b(?:functions?|roles?|responsibilities?|duties?|tasks?|missions?|services?|activities?|operations?|purpose|mandate)\s+of\b/i,
+  /\b(?:provides?|issues?|covers?|serves?|monitors?|forecasts?|warns?|predicts?|tracks?|operates?|manages?|maintains?|collects?|reports?|publishes?|prepares?|coordinates?|disseminates?)\b/i,
+  /\b(?:regions?|areas?|countries?|states?|locations?|zones?|places?|territories?|coverage|jurisdiction)\b/i,
+];
+
+/** Historical / founding-event questions tied to a specific event or year. */
+const HISTORICAL_EVENT_PATTERNS = [
+  {
+    re: /\b(?:what|which)\s+(?:event|events|incident|disaster|earthquake|tsunami|storm|hurricane|eruption|accident|episode|case)\s+(?:led\s+to|caused|triggered|prompted|resulted\s+in|gave\s+rise\s+to)\b/i,
+    label: "historical_event",
+  },
+  {
+    re: /\b(?:led\s+to|caused|triggered|prompted|resulted\s+in|gave\s+rise\s+to)\s+(?:the\s+)?(?:establishment|creation|founding|formation|development|construction|opening)\b/i,
+    label: "organization_history",
+  },
+  {
+    re: /\b(?:establishment|creation|founding|formation|origins?|history)\s+of\s+(?:the\s+)?[^?]{0,100}\b(?:cent(?:er|re)s?|agenc(?:y|ies)|administrations?|services?|institutes?|offices?|bureaus?|departments?|organizations?|programs?|projects?|companies|company|associations?|societies?|foundations?|commissions?|councils?|committees?)\b/i,
+    label: "organization_history",
+  },
+  {
+    re: /\b(?:when|why|how)\s+(?:was|were)\s+(?:the\s+)?[^?]{0,100}\b(?:cent(?:er|re)s?|agenc(?:y|ies)|administrations?|services?|institutes?|offices?|bureaus?|departments?|organizations?|programs?|projects?|companies|company|associations?|societies?|foundations?|commissions?|councils?|committees?)\s+(?:established|founded|created|formed|built|opened|launched)\b/i,
+    label: "organization_history",
+  },
+  {
+    re: /\b(?:1[89]|20)\d{2}\b\s+(?:tsunami|earthquake|eruption|storm|hurricane|typhoon|cyclone|disaster|accident|event|incident|war|crisis|battle|flood|drought|heatwave|wildfire)\b/i,
+    label: "specific_year_event",
+  },
+  {
+    re: /\b(?:established|founded|created|formed|built|opened|launched)\b[^.]{0,120}\b(?:1[89]|20)\d{2}\b/i,
+    label: "specific_year_event",
+  },
+  {
+    re: /(?:什么|哪次|哪个)(?:事件|地震|海啸|海嘯|风暴|風暴|台风|颱風|飓风|颶風|火山|灾害|災害|事故).{0,30}(?:导致|導致|引发|引發|促成|促使).{0,50}(?:成立|建立|创建|創建|设立|設立)/,
+    label: "specific_year_event",
+  },
+];
+
+/** Course / lesson / module meta language. */
+const COURSE_META_PATTERNS = [
+  {
+    re: /\b(?:this|the|a|an|our|their)\s+(?:[a-z0-9.'-]+\s+){0,6}(?:lesson|module|course|webcast|presentation|training|exercise|activity|workshop|syllabus|curriculum)\b/i,
+    label: "course_or_module_description",
+  },
+  {
+    re: /\b(?:lesson|module|webcast|presentation|training|exercise|activity|workshop)\s+(?:on|about|for|covers?|describes?|introduces?|presents?|examines?|discusses?|provides?|contains?|includes?|is\s+(?:designed|intended|based))\b/i,
+    label: "course_or_module_description",
+  },
+  {
+    re: /\b(?:topics?|material|content)\s+(?:covered|presented|discussed|taught)\b/i,
+    label: "course_topics",
+  },
+  {
+    re: /\b(?:learners?|students?|participants?|trainees?|forecasters?)\s+(?:will|should|can)\b/i,
+    label: "learning_objective",
+  },
+  {
+    re: /\b(?:upon\s+completion|after\s+completing|learning\s+objectives?|course\s+description|module\s+description|lesson\s+description|audio\s+narration|print\s+version)\b/i,
+    label: "course_boilerplate",
+  },
+  {
+    re: /\b(?:this|our)\s+course\s+(?:covers?|describes?|introduces?|presents?|examines?|discusses?|provides?|is\s+(?:designed|intended|based))\b/i,
+    label: "course_or_module_description",
+  },
+];
+
+/** Awkward modal / hedging question constructions that read unnaturally. */
+const QUESTION_STYLE_PATTERNS = [
+  {
+    re: /\bwhat\s+(?:may|might|could)\s+(?:[a-z0-9.'-]+\s+){0,10}(?:include|contain|have|be|provide|consist\s+of)\b/i,
+    label: "awkward_modal_question",
+  },
+  {
+    re: /\b(?:may|might)\s+(?:include|contain|consist\s+of)\b/i,
+    label: "hedged_modal_question",
+  },
+];
+
+function regexMatches(re, text) {
+  const rx = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
+  const out = [];
+  let m;
+  while ((m = rx.exec(text))) {
+    out.push(m[0]);
+    if (m.index === rx.lastIndex) rx.lastIndex++;
+  }
+  return out;
+}
+
+function organizationIsTitleSubject(phrase, titleHay) {
+  if (!titleHay) return false;
+  const p = String(phrase || "").toLowerCase();
+  if (!p) return false;
+  if (titleHay.includes(p)) return true;
+  const acronyms = String(phrase || "").match(/\b[A-Z]{2,}[A-Za-z0-9]*\b/g) || [];
+  for (const a of acronyms) if (titleHay.includes(a.toLowerCase())) return true;
+  const orgNouns = new Set(
+    (
+      String(phrase || "").toLowerCase().match(
+        /\b(?:cent(?:er|re)s?|agenc(?:y|ies)|administrations?|services?|institutes?|offices?|bureaus?|departments?|organizations?|programs?|projects?|companies|company|associations?|societies?|foundations?|commissions?|councils?|committees?|unions?)\b/g
+      ) || []
+    ).map((x) => x.replace(/s$/, ""))
+  );
+  const stop = new Set(
+    "the a an and or of for in on at to by from with as is are was were this that these those national federal international world global regional pacific atlantic united states us u s".split(" ")
+  );
+  const tokens = [...new Set(String(phrase || "").toLowerCase().match(/[a-z0-9]+/g) || [])]
+    .filter((t) => t.length >= 3 && !stop.has(t) && !orgNouns.has(t.replace(/s$/, "")));
+  const nounInTitle = [...orgNouns].some((n) => titleHay.includes(n));
+  const tokenHits = tokens.filter((t) => titleHay.includes(t)).length;
+  if (nounInTitle && tokenHits >= 1) return true;
+  if (tokenHits >= 2) return true;
+  return false;
+}
+
+/**
+ * Organization / agency as actor: functions, services, coverage, operations.
+ * Exempts articles whose own title/aliases name the organization.
+ */
+function checkOrganizationActor(text, context = {}) {
+  const t = String(text || "");
+  if (!t) return { ok: true, hits: [] };
+  if (!ORGANIZATION_ACTOR_PATTERNS.some((re) => re.test(t))) return { ok: true, hits: [] };
+  const titleHay = [context.title, ...(Array.isArray(context.aliases) ? context.aliases : [])]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  for (const re of ORGANIZATION_REFERENCE_PATTERNS) {
+    const matches = regexMatches(re, t);
+    for (const phrase of matches) {
+      if (organizationIsTitleSubject(phrase, titleHay)) continue;
+      return { ok: false, hits: ["organization_actor"] };
+    }
+  }
+  return { ok: true, hits: [] };
+}
+
+/** Historical event / organization founding questions. */
+function checkHistoricalEvent(text) {
+  const t = String(text || "");
+  const hits = HISTORICAL_EVENT_PATTERNS.filter((p) => p.re.test(t)).map((p) => p.label);
+  return { ok: hits.length === 0, hits: [...new Set(hits)] };
+}
+
+/** Course / lesson / module meta descriptions, learning objectives, topic lists. */
+function checkCourseMeta(text) {
+  const t = String(text || "");
+  const hits = COURSE_META_PATTERNS.filter((p) => p.re.test(t)).map((p) => p.label);
+  return { ok: hits.length === 0, hits: [...new Set(hits)] };
+}
+
+/** Natural-language question style guard (awkward modal hedging). */
+function checkQuestionStyle(question) {
+  const t = String(question || "");
+  const hits = QUESTION_STYLE_PATTERNS.filter((p) => p.re.test(t)).map((p) => p.label);
+  return { ok: hits.length === 0, hits: [...new Set(hits)] };
+}
+
 /**
  * Deterministic stability guard: time-bound / relative-time / year-specific
  * event / organization-actor / news / education patterns must not be exported
@@ -278,6 +443,7 @@ function leakage(question, answer, allowedPhrases = []) {
   const qw = wordTokens(q);
   const aw = wordTokens(a);
   let longest = 0;
+  let phrase = "";
   if (qw.length && aw.length) {
     let prev = new Array(aw.length + 1).fill(0);
     let cur = new Array(aw.length + 1).fill(0);
@@ -286,7 +452,10 @@ function leakage(question, answer, allowedPhrases = []) {
       for (let j = 1; j <= aw.length; j++) {
         if (qw[i - 1] === aw[j - 1]) {
           cur[j] = prev[j - 1] + 1;
-          if (cur[j] > longest) longest = cur[j];
+          if (cur[j] > longest) {
+            longest = cur[j];
+            phrase = qw.slice(i - cur[j], i).join(" ");
+          }
         }
       }
       [prev, cur] = [cur, prev];
@@ -296,7 +465,7 @@ function leakage(question, answer, allowedPhrases = []) {
   // shorter than 7 English words, so use a higher threshold for CJK text.
   const hasCjk = /[\u3400-\u9fff]/.test(q + a);
   const threshold = hasCjk ? 18 : 7;
-  return { ok: longest < threshold, longest, threshold };
+  return { ok: longest < threshold, longest, threshold, phrase };
 }
 
 module.exports = {
@@ -304,12 +473,21 @@ module.exports = {
   CITATION_PATTERNS,
   RESIDUE_PATTERNS,
   STABILITY_PATTERNS,
+  ORGANIZATION_REFERENCE_PATTERNS,
+  ORGANIZATION_ACTOR_PATTERNS,
+  HISTORICAL_EVENT_PATTERNS,
+  COURSE_META_PATTERNS,
+  QUESTION_STYLE_PATTERNS,
   formatQuestion,
   formatAnswer,
   sanitizeAnswer,
   normalizeMathDelimiters,
   explicitSubject,
   checkStability,
+  checkOrganizationActor,
+  checkHistoricalEvent,
+  checkCourseMeta,
+  checkQuestionStyle,
   checkResidue,
   sentenceComplete,
   leakage,

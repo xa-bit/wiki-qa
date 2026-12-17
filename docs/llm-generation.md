@@ -2,7 +2,7 @@
 
 ## 配置
 
-- 提示词：`prompts.md`（唯一来源，运行时读取；`wiki_qa_generate` / `wiki_qa_judge` 两节）。
+- 提示词：`prompts.md`（唯一来源，运行时读取；`wiki_qa_generate` / `wiki_qa_coverage` / `wiki_qa_judge` 三节）。
 - 模型：`server/state.json` 的 `settings.llm` 与 `settings.models.primary/judge`（OpenAI 兼容接口；API Key 仅本地，已 gitignore，不写 manifest/日志）。
 - 参考配置：生成 `deepseek-flash`（`temperature 0.3`、`maxTokens 8192`），judge 默认 `deepseek-chat`（`temperature 0.1`、`maxTokens 4096`，与生成模型不同）。
 - judge 复核默认开启：`settings.llm.verify = true`；CLI 可用 `--no-verify` 关闭、`--verify` 强制开启。
@@ -54,7 +54,7 @@
 - `subject`：答案的明确主语；答案必须以明确主体开头，禁止 `It/They/This/...`、中文 `它/它们/其` 开头。
 - 兼容旧的单 QA 输出结构（`{answerable, question, answer, evidence_quotes}`）；若模型只返回单个 QA 也按 1 项处理。
 
-`answerable: false` 的段落（导航、元数据、纯教学目标、图注、推荐卡片、新闻/年度报告、时间绑定事件、机构作主语、相对时间表述、成员名单、学习目标、修辞句、同义反复、无法自含等）记录到 `rejected_paragraphs`，不产出 QA。
+`answerable: false` 的段落（导航、元数据、纯教学目标、图注、推荐卡片、新闻/年度报告、时间绑定事件、机构/服务中心作主语及其职能/覆盖/运营、机构成立事件、相对时间表述、成员名单、学习目标、课程/模块介绍、修辞句、同义反复、无法自含等）记录到 `rejected_paragraphs`，不产出 QA。
 
 ## Knowledge stability（最高优先级）
 
@@ -62,11 +62,11 @@
 
 禁止导出：
 
-- 机构/项目/产品作为行为主体（"NOAA collects..."、"annual report..."），除非机构/条约/法规本身是条目主题（如 ACCOBAMS 条款）；
+- 机构/项目/产品/服务中心作为行为主体及其职能、服务、覆盖范围、运营（"NOAA collects..."、"What are the main functions of the U.S. tsunami warning centers?"、"Which regions does NTWC provide messages for?"），除非机构/条约/法规本身是条目主题（如 ACCOBAMS 条款）；
 - 新闻、新闻稿、推荐阅读卡片、年度报告预览、"最新研究/新研究显示"；
-- 绑定具体年份的一次性事件（如"2013 年夏季热浪"）——应改问背后的稳定机制/事实；
+- 绑定具体年份的一次性事件（如"2013 年夏季热浪"）以及导致机构/中心成立的历史事件（如"What event led to the establishment of the Pacific Tsunami Warning Center?"）——应改问背后的稳定机制/事实；
 - 相对时间/现状表述（"over the last 30 years"、"currently"、"since 1995"、"as of 2020"、"近年来"、"目前"）；
-- 成员国名单、统计快照、学习目标、课程/模块介绍、教育连接段、修辞句；
+- 成员国名单、统计快照、学习目标、课程/模块/lesson/webcast 介绍、主题清单、教育连接段、修辞句；
 - 同义反复/零信息复述。
 
 无法判定的规则冲突（如机构是否确为条目主题、成员名单例外）不自行猜测，写入 manifest 的 `review_needed` 列表供人工判定。
@@ -78,10 +78,11 @@
 3. `evidence_quotes`：1–5 条（提示词建议 1–3），每条 6–500 字符，是目标段落或上下文的逐字连续子串（空白归一化），至少一条来自目标段落。
 4. 问题：`formatQuestion`（无来源/文档导航）、`checkResidue`（无悬空指代）。
 5. 答案：`normalizeMathDelimiters` 统一 `\(...\)→$...$` / `\[...\]→$$...$$`；`sanitizeAnswer` 清理作者-年份/编号/DOI/URL；`formatAnswer`、`checkResidue`、`sentenceComplete`（完整句）、`explicitSubject`（显式主语开头）、`isTautological`（非同义反复）。
-6. `checkStability`：文本不得命中相对时间、年份个案、机构行为、新闻/报告、教育/课程提示；命中即拒收（`stability_*`）。
-7. 可选 judge（默认开启）：`faithful / self_contained / answerable / timeless / non_trivial` 均不得为 false；拒收原因细分为 `judge_timeless`、`judge_trivial`、`judge_unfaithful`、`judge_self_contained`、`judge_answerable` 等。
+6. `checkStability`：文本不得命中相对时间、年份个案、机构行为、新闻/报告、教育/课程提示；`checkOrganizationActor`（机构职能/覆盖/运营，条目标题/别名是机构时豁免）、`checkHistoricalEvent`（历史/成立事件）、`checkCourseMeta`（课程/模块/学习目标元信息）、`checkQuestionStyle`（生硬情态问句）均须通过；命中即拒收（`stability_*` / `llm_course_meta` / `llm_question_style`）。
+7. 可选 judge（默认开启）：`faithful / self_contained / answerable / timeless / non_trivial / scientific_knowledge / natural_language` 均不得为 false；`question_quality` / `answer_quality` 低于 4 拒收；拒收原因细分为 `judge_timeless`、`judge_trivial`、`judge_unfaithful`、`judge_self_contained`、`judge_answerable`、`judge_not_scientific`、`judge_unnatural`、`judge_question_quality`、`judge_answer_quality` 等。
 8. `leakage`：去除标题/别名/术语/章节等允许词后的最长连续词重叠；英文 <7 词，中文 <18 字。
-9. 段落内最多 `maxItemsPerParagraph`（默认 3）项；未通过的 item 若可重试，带 `Correction required` 反馈重试一次；judge 拒绝不重试；LLM 调用错误时可按 `fallbackToRules` 回退确定性模板（只对调用/解析错误回退，不对 `answerable:false` 回退）。
+9. 段落内最多 `maxItemsPerParagraph`（默认 3）项；未通过的 item 若可重试，带 `Correction required` 反馈（泄漏时附最长重叠短语）重试一次；judge 拒绝不重试；LLM 调用错误时可按 `fallbackToRules` 回退确定性模板（只对调用/解析错误回退，不对 `answerable:false` 回退）。
+10. 覆盖补全 pass：首轮已接受项少于 `maxItemsPerParagraph` 且段落的知识 cue 句数大于已接受项数时，追加请求剩余稳定知识；最多 2 次尝试，带 gate 反馈；结果计入 `coveragePasses` / `coverageAdded` / `coverageErrors`。
 
 ## 提取与去重
 
@@ -103,14 +104,14 @@
 
 manifest 记录：
 
-- 脱敏后的 LLM 配置（不含 API Key）与逐条 `llm` 统计（calls、tokens、paragraphsAnswerable、answerable、notAnswerable、rejected、gateRejected、stabilityRejected、timeSensitivityRejected、judgeRejected、parseErrors、errors、fallback、model_id、judge_model_id、max_items_per_paragraph）；
+- 脱敏后的 LLM 配置（不含 API Key）与逐条 `llm` 统计（calls、tokens、paragraphsAnswerable、answerable、notAnswerable、rejected、gateRejected、stabilityRejected、timeSensitivityRejected、judgeRejected、parseErrors、errors、fallback、coveragePasses、coverageAdded、coverageErrors、model_id、judge_model_id、max_items_per_paragraph）；
 - `domain`、`aliases`、`skip_reasons`、`rejection_reasons`、`qa_labels`、`review_needed`；
 - 汇总 `rejection_reason_counts`、`domain_counts`、`knowledge_type_counts`、`time_sensitivity_counts`。
 
 ## 清洗层（站点适配，`server/wiki.js`）
 
 - NOAA/JetStream/Resource Collections：丢弃推荐卡片标题与 teaser 段、`Learning Lesson:`、`Take it to the MAX!`、课程/教育连接段、图片说明与 credit；
-- COMET MetEd：元数据、`教学目标 / 更新说明 / 访问方式` 跳过；摘要保留；
+- COMET MetEd：元数据、`教学目标 / 更新说明 / 访问方式` 跳过；以课程/模块/lesson/webcast 介绍开头的摘要段前置丢弃；其余摘要段保留，但后置拦截课程/模块/学习目标/主题清单式 QA；
 - 中文维基：中文图注/图片说明不进入标题或正文；`参考文献/参见/分类` 等噪声章节跳过；
 - 修复句号后缺失空格（`skin.The` → `skin. The`、`skeletons.Atmospheric` → `skeletons. Atmospheric`）；
 - 公式定界符统一为 `$...$` / `$$...$$`；

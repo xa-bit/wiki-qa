@@ -1,7 +1,7 @@
 # wiki-qa 问答规则（对齐 chunk-q-factual / q-a-factual）
 
 wiki-qa 当前提供两种生成方式，二者都执行同一套确定性门禁：
-- **LLM 生成层（默认，配置模型后）**：按 `prompts.md` 生成每段最多 3 条原子自含 QA + `evidence_quotes` + 标签，再经格式/引用/泄漏/悬空指代/完整句/显式主语/稳定性/证据逐字校验；支持带反馈重试和默认开启的 judge 复核。
+- **LLM 生成层（默认，配置模型后）**：按 `prompts.md` 生成每段最多 3 条原子自含 QA + `evidence_quotes` + 标签，再经格式/引用/泄漏/悬空指代/完整句/显式主语/稳定性/机构与历史/课程元信息/自然度/证据逐字校验；支持带反馈重试、覆盖补全 pass 和默认开启的 judge 复核。
 - **确定性模板基线（`--no-llm` 或未配置模型）**：Definition 框/导言/章节/术语表按段落套用 en/nl/fr/zh 模板；保持可重复、可离线运行。
 
 规则来源：
@@ -18,15 +18,17 @@ wiki-qa 当前提供两种生成方式，二者都执行同一套确定性门禁
 
 只导出稳定知识：定义、机制、因果/定性关系、分类、物理常数、长期定量事实，以及当协定/法规本身是条目主题时的条款内容。禁止导出：
 
-- 机构/项目/产品作为行为主体（"NOAA collects…"、"annual report…"），除非机构/条约/法规本身是条目主题（如 ACCOBAMS 条款）；
+- 机构/项目/产品/服务中心作为行为主体及其职能、服务、覆盖范围、运营、历史成立事件（"NOAA collects…"、"What are the main functions of the U.S. tsunami warning centers?"、"What event led to the establishment of the Pacific Tsunami Warning Center?"），除非机构/条约/法规本身是条目主题（如 ACCOBAMS 条款）；
 - 新闻、新闻稿、推荐阅读卡片、年度报告预览、"latest research/new study"；
 - 绑定具体年份的一次性事件（如"2013 年夏季热浪"）——改问其背后的稳定机制/事实；
 - 相对时间/现状表述（"over the last 30 years"、"currently"、"since 1995"、"as of 2020"、"近年来"、"目前"）；
-- 成员国名单、统计快照、学习目标、课程/模块介绍、Education Connection、修辞句；
+- 成员国名单、统计快照、学习目标、课程/模块/lesson/webcast 介绍、主题清单、Education Connection、修辞句；
 - 同义反复/零信息复述。
 
 实现：
 - `format.checkStability(text)` 命中相对时间、年份个案、机构行为、新闻/报告、教育/课程提示即拒收；
+- `format.checkOrganizationActor`（机构职能/覆盖/运营；条目标题或别名是机构时豁免）、`checkHistoricalEvent`（历史/成立事件）、`checkCourseMeta`（课程/模块/学习目标元信息）、`checkQuestionStyle`（生硬情态问句）单独命中拒收；
+- `wiki.isCourseDescriptionParagraph` 在清洗阶段丢弃以课程/模块/lesson/webcast 介绍开头的段落；LLM 层再拒绝课程/模块元信息式 QA；
 - 年份后接单位（如 `2000 m depth`）不误报；
 - LLM 输出 `time_sensitivity = time_bound | volatile` 一律拒收；默认只导出 `stable`；
 - 无法判定的规则冲突（如机构是否确为条目主题）写入 manifest `review_needed`，不自行猜测。
@@ -120,7 +122,8 @@ LLM 生成层额外检查：
 
 ## 7. 与 LLM prompts 的关系
 
-- `prompts.md` 的 `wiki_qa_generate` 参考了 `chunks-q-factual` 的自含/防来源导航/防答案泄漏/基本定义问规则，以及 `q-a-factual` 的 source/citation leakage 控制；同时要求解决指代（preceding paragraph / following matters / their sovereignty）、遵守知识稳定性规则、每段输出 1–3 个原子 QA 与逐字 `evidence_quotes`、并标注 `knowledge_type / time_sensitivity / subject`。
-- `wiki_qa_judge` 默认启用（`llm.verify=true`，judge 模型与生成模型不同）；检查 `faithful / self_contained / answerable / timeless / non_trivial`、答案完整性与问题质量。
+- `prompts.md` 的 `wiki_qa_generate` 参考了 `chunks-q-factual` 的自含/防来源导航/防答案泄漏/基本定义问规则，以及 `q-a-factual` 的 source/citation leakage 控制；同时要求解决指代（preceding paragraph / following matters / their sovereignty）、遵守知识稳定性规则、每段输出 1–3 个原子 QA 与逐字 `evidence_quotes`、并标注 `knowledge_type / time_sensitivity / subject`；要求最大化利用段落中的稳定事实、定义问尽量直接问命名术语、避免生硬情态问句，允许答案合并同段/上下文直接相关的稳定事实。
+- `wiki_qa_coverage` 是覆盖补全 pass：首轮抽取不足且段落含多个知识 cue 时，追加请求剩余独立知识点，带 gate 反馈最多尝试 2 次。
+- `wiki_qa_judge` 默认启用（`llm.verify=true`）；检查 `faithful / self_contained / answerable / timeless / non_trivial / scientific_knowledge / natural_language`、答案完整性与问题质量；`question_quality` / `answer_quality` 低于 4 拒收。
 - 生成与检查都不产生 `thinking` / `thinkingPlan` / `reasoning` 字段（LLM 若返回 `reasoning_content` 会被忽略，不作为 JSON 答案）。
 - 规则式检查无法覆盖所有语义问题；`npm test`、`scripts/regress-first10.js`、`scripts/regress-collections.js`、`scripts/sample-gold-set.js` 与 `overview.md` 的被拒段落列表用于可重复回归与人工审阅。

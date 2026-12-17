@@ -13,6 +13,7 @@ const SECTION_RE = /<!--\s*prompt:\s*([a-zA-Z0-9_-]+)\s*\|\s*language:\s*([a-zA-
 
 const GENERATE_PLACEHOLDERS = ["{{title}}", "{{aliases}}", "{{section}}", "{{language}}", "{{target}}", "{{context}}"];
 const JUDGE_PLACEHOLDERS = ["{{title}}", "{{section}}", "{{target}}", "{{context}}", "{{question}}", "{{answer}}"];
+const COVERAGE_PLACEHOLDERS = ["{{existing}}", "{{remaining}}"];
 
 function parsePromptsMd(raw) {
   const text = String(raw || "");
@@ -59,6 +60,10 @@ function getJudgeTemplate() {
   return getPromptSection("wiki_qa_judge", "en", JUDGE_PLACEHOLDERS);
 }
 
+function getCoverageTemplate() {
+  return getPromptSection("wiki_qa_coverage", "en", COVERAGE_PLACEHOLDERS);
+}
+
 function fillTemplate(template, params) {
   let out = String(template || "");
   for (const [k, v] of Object.entries(params || {})) {
@@ -96,10 +101,12 @@ module.exports = {
   PROMPTS_MD_PATH,
   GENERATE_PLACEHOLDERS,
   JUDGE_PLACEHOLDERS,
+  COVERAGE_PLACEHOLDERS,
   parsePromptsMd,
   getPromptSection,
   getGenerateTemplate,
   getJudgeTemplate,
+  getCoverageTemplate,
   fillTemplate,
   extractJson,
 };

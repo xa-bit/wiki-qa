@@ -33,6 +33,10 @@ const {
   sentenceComplete,
   explicitSubject,
   checkStability,
+  checkOrganizationActor,
+  checkHistoricalEvent,
+  checkCourseMeta,
+  checkQuestionStyle,
   normalizeMathDelimiters,
 } = require("./format");
 
@@ -46,6 +50,32 @@ function clip(s, n = 180) {
 
 function normSpace(s) {
   return String(s || "").replace(/\s+/g, " ").trim();
+}
+
+const KNOWLEDGE_CUE_RES = [
+  /\b(?:called|known\s+as|referred\s+to\s+as|defined\s+as|termed|is\s+a\s+type\s+of|are\s+a\s+type\s+of|consists?\s+of|comprises?)\b/i,
+  /\b(?:because|since|due\s+to|results?\s+from|causes?|leads?\s+to|produces?|driven\s+by|as\s+a\s+result|therefore|means\s+that)\b/i,
+  /\b(?:\d[\d,.]*\s*[-–]?\s*(?:times|%|percent|km|kilometers?|kilometres?|miles?|meters?|metres?|feet|ft|days?|hours?|minutes?|years?|ka|ma|degrees?)\b|twice|half|double|triple|over\s+twice|more\s+than\s+\d|less\s+than\s+\d)\b/i,
+  /\b(?:is|are)\s+(?:a|an|the)\b/i,
+];
+
+/** Estimate how many sentences in a paragraph carry distinct knowledge cues. */
+function knowledgeCueSentenceCount(text) {
+  const t = String(text || "").replace(/\s+/g, " ").trim();
+  if (!t) return 0;
+  const sentences = t.match(/[^.!?。！？]+[.!?。！？]+|[^.!?。！？]+$/g) || [t];
+  let n = 0;
+  for (const sentence of sentences) {
+    const s = sentence.trim();
+    if (s.length < 20) continue;
+    if (KNOWLEDGE_CUE_RES.some((re) => re.test(s))) n++;
+  }
+  return n;
+}
+
+function shouldRunCoverage(text, acceptedCount, maxItems) {
+  if (acceptedCount <= 0 || acceptedCount >= maxItems) return false;
+  return knowledgeCueSentenceCount(text) > acceptedCount;
 }
 
 function buildContext(seg) {
@@ -111,6 +141,12 @@ async function verifyWithJudge(judgeCfg, prep, seg, question, answer) {
     if (obj.answerable === false) return { ok: false, reason: "judge_not_answerable: " + clip(obj.reject_reason || "", 120) };
     if (obj.timeless === false) return { ok: false, reason: "judge_not_timeless: " + clip(obj.reject_reason || "", 120) };
     if (obj.non_trivial === false) return { ok: false, reason: "judge_trivial: " + clip(obj.reject_reason || "", 120) };
+    if (obj.scientific_knowledge === false) return { ok: false, reason: "judge_not_scientific: " + clip(obj.reject_reason || "", 120) };
+    if (obj.natural_language === false) return { ok: false, reason: "judge_unnatural: " + clip(obj.reject_reason || "", 120) };
+    const qq = Number(obj.question_quality);
+    const aq = Number(obj.answer_quality);
+    if (Number.isFinite(qq) && qq > 0 && qq < 4) return { ok: false, reason: "judge_question_quality: " + clip(obj.reject_reason || String(qq), 120) };
+    if (Number.isFinite(aq) && aq > 0 && aq < 4) return { ok: false, reason: "judge_answer_quality: " + clip(obj.reject_reason || String(aq), 120) };
     return { ok: true, reason: "" };
   } catch (e) {
     return { ok: false, reason: "judge_error: " + clip(e.message || e, 120) };
@@ -164,6 +200,9 @@ function extractItems(obj) {
 /** Deterministic validation of one LLM item. */
 function evaluateItem(prep, seg, obj) {
   if (!obj || typeof obj !== "object") return { ok: false, reason: "llm_invalid_json", retryable: true };
+  if (wiki.isCourseDescriptionParagraph(seg.text)) {
+    return { ok: false, reason: "source_course_description", retryable: false, snippet: seg.text };
+  }
   let knowledgeType = String(obj.knowledge_type || "other").toLowerCase();
   if (!KNOWLEDGE_TYPES.has(knowledgeType)) knowledgeType = "other";
   const timeSensitivity = String(obj.time_sensitivity || "stable").toLowerCase();
@@ -177,6 +216,8 @@ function evaluateItem(prep, seg, obj) {
   if (question.length < 6 || question.length > 400) return { ok: false, reason: "llm_question_length", retryable: true, snippet: question };
   if (answer.length < 15 || answer.length > 3000) return { ok: false, reason: "llm_answer_length", retryable: true, snippet: answer };
   if (!/[?？]\s*$/.test(question)) return { ok: false, reason: "llm_question_missing_question_mark", retryable: true, snippet: question };
+  const style = checkQuestionStyle(question);
+  if (!style.ok) return { ok: false, reason: "llm_question_style: " + style.hits.join("；"), retryable: true, snippet: question };
   const ev = validateEvidence(seg, obj);
   if (!ev.ok) return { ok: false, reason: "llm_evidence: " + ev.reason, retryable: true, snippet: seg.text };
   answer = sanitizeAnswer(normalizeMathDelimiters(answer));
@@ -195,10 +236,23 @@ function evaluateItem(prep, seg, obj) {
   if (!subj.ok) return { ok: false, reason: "llm_answer_" + subj.reason, retryable: true, snippet: answer };
   const stab = checkStability(question + "\n" + answer);
   if (!stab.ok) return { ok: false, reason: "llm_stability: " + stab.hits.join("；"), retryable: false, snippet: question };
+  const org = checkOrganizationActor(question + "\n" + answer, { title: prep.title, aliases: prep.aliases });
+  if (!org.ok) return { ok: false, reason: "llm_stability: " + org.hits.join("；"), retryable: false, snippet: question };
+  const hist = checkHistoricalEvent(question + "\n" + answer);
+  if (!hist.ok) return { ok: false, reason: "llm_stability: " + hist.hits.join("；"), retryable: false, snippet: question };
+  const courseMeta = checkCourseMeta(question + "\n" + answer);
+  if (!courseMeta.ok) return { ok: false, reason: "llm_course_meta: " + courseMeta.hits.join("；"), retryable: true, snippet: question };
   if (isTautological(question, answer)) return { ok: false, reason: "llm_tautology", retryable: true, snippet: answer };
   const allowed = wiki.allowedPhrasesFor(prep, seg);
   const lk = leakage(question, answer, allowed);
-  if (!lk.ok) return { ok: false, reason: "llm_leakage: longest=" + lk.longest, retryable: true, snippet: question };
+  if (!lk.ok) {
+    return {
+      ok: false,
+      reason: "llm_leakage: longest=" + lk.longest + (lk.phrase ? `; phrase="${clip(lk.phrase, 80)}"` : ""),
+      retryable: true,
+      snippet: question,
+    };
+  }
   return {
     ok: true,
     question,
@@ -283,6 +337,9 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
     parseErrors: 0,
     errors: 0,
     fallback: 0,
+    coveragePasses: 0,
+    coverageAdded: 0,
+    coverageErrors: 0,
   };
 
   async function processSegment(seg) {
@@ -388,6 +445,77 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
       if (!accepted.length) {
         if (!segRejected.length) reject("llm_gate_rejected: " + (retryReason || "unknown"), seg.text);
         return { qas: segQas, rejected: segRejected };
+      }
+      // Coverage completion: if the paragraph likely states more distinct facts than
+      // the first pass extracted, ask for the remaining items (with one correction retry).
+      if (shouldRunCoverage(seg.text, accepted.length, maxItems)) {
+        let coverageFeedback = "";
+        for (let coverageAttempt = 0; coverageAttempt < 2 && accepted.length < maxItems; coverageAttempt++) {
+          const remaining = maxItems - accepted.length;
+          const existing = accepted.map((ev, i) => `${i + 1}. ${ev.question}`).join("\n");
+          const coveragePrompt =
+            basePrompt +
+            "\n\n" +
+            prompts.fillTemplate(prompts.getCoverageTemplate(), { existing, remaining: String(remaining) }) +
+            (coverageFeedback
+              ? `\n\n## Correction required\nYour previous additional items were rejected: ${coverageFeedback}\nFix the issue and return ONLY valid JSON.`
+              : "");
+          llmStats.coveragePasses++;
+          try {
+            llmStats.calls++;
+            const rawCoverage = await llmClient.chatCompletion(gen, coveragePrompt, {
+              timeoutMs: 180000,
+              retries: 4,
+              onUsage: (usage) => {
+                if (!usage) return;
+                llmStats.promptTokens += usage.promptTokens;
+                llmStats.completionTokens += usage.completionTokens;
+                llmStats.totalTokens += usage.totalTokens;
+              },
+            });
+            const coverageObj = prompts.extractJson(rawCoverage);
+            if (!coverageObj || coverageObj.answerable === false) break;
+            const extraItems = extractItems(coverageObj);
+            if (!extraItems.length) break;
+            let addedThisAttempt = 0;
+            let coverageRetryReason = "";
+            for (const item of extraItems.slice(0, remaining)) {
+              const ev = evaluateItem(prep, seg, item);
+              if (!ev.ok) {
+                coverageRetryReason = ev.reason;
+                if (ev.retryable) break;
+                continue;
+              }
+              if (
+                accepted.some((old) =>
+                  wiki.isNearDuplicateQa({ question: old.question, answer: old.answer }, { question: ev.question, answer: ev.answer })
+                )
+              ) {
+                continue;
+              }
+              if (verify) {
+                const judgeCheck = await verifyWithJudge(llmConfig.judge, prep, seg, ev.question, ev.answer);
+                if (!judgeCheck.ok) {
+                  coverageRetryReason = "quality review failed: " + judgeCheck.reason;
+                  continue;
+                }
+              }
+              accepted.push(ev);
+              llmStats.coverageAdded++;
+              addedThisAttempt++;
+              if (accepted.length >= maxItems) break;
+            }
+            if (accepted.length >= maxItems) break;
+            if (coverageRetryReason) {
+              coverageFeedback = coverageRetryReason;
+              continue;
+            }
+            if (addedThisAttempt === 0) break;
+          } catch (e) {
+            llmStats.coverageErrors++;
+            break;
+          }
+        }
       }
       llmStats.paragraphsAnswerable++;
       for (const ev of accepted) {

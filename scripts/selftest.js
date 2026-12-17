@@ -197,6 +197,20 @@ check("稳定性门禁：年份个案被拒", !fmt.checkStability("2013年夏季
 check("稳定性门禁：机构作主语/新闻被拒", !fmt.checkStability("NOAA collects ocean temperature data.").ok && !fmt.checkStability("A new study shows that salinity increases.").ok);
 check("稳定性门禁：教育/课程提示被拒", !fmt.checkStability("Learning Lesson: Ocean currents").ok);
 check("稳定性门禁：带单位年份不误报", fmt.checkStability("The ocean area deeper than 2000 m covers most of the planet.").ok && fmt.checkStability("The ocean holds about 50 times more carbon than the atmosphere.").ok);
+check(
+  "稳定性门禁：机构职能/覆盖问题被拒",
+  !fmt.checkOrganizationActor("What are the main functions of the U.S. tsunami warning centers?", { title: "Detection, Warning, and Forecasting" }).ok &&
+    !fmt.checkOrganizationActor("Which regions does the National Tsunami Warning Center (NTWC) provide tsunami messages for?", { title: "Detection, Warning, and Forecasting" }).ok
+);
+check("稳定性门禁：机构作为文章主体时豁免", fmt.checkOrganizationActor("What are the main functions of the National Tsunami Warning Center?", { title: "National Tsunami Warning Center" }).ok);
+check(
+  "稳定性门禁：历史/成立事件被拒",
+  !fmt.checkHistoricalEvent("What event led to the establishment of the Pacific Tsunami Warning Center in Hawaii?").ok &&
+    !fmt.checkHistoricalEvent("The center was established following a 1946 tsunami.").ok
+);
+check("稳定性门禁：课程/模块元信息被拒", !fmt.checkCourseMeta("Which topics does the module on sea ice and icebergs cover?").ok && fmt.checkCourseMeta("What is a jet stream?").ok);
+check("问题风格：生硬情态问句被拒", !fmt.checkQuestionStyle("What may tsunami messages include when a tsunami is suspected?").ok && fmt.checkQuestionStyle("What do tsunami messages include when a tsunami is suspected?").ok);
+check("清洗：课程简介段落不作为知识点", wiki.isCourseDescriptionParagraph("This lesson introduces forecasters to ten common NWP misconceptions.") && !wiki.isCourseDescriptionParagraph("Low-level coastal jets occur along many coastlines."));
 const domain = require("../server/domain");
 check("领域打分：海洋/海岸条目=3", domain.scoreDomain("Ocean currents", "Winds, water density and tides drive ocean currents.").score === 3);
 check("领域打分：气象气候条目=2", domain.scoreDomain("Atmospheric mixing", "Turbulent mixing removes instability.").score === 2);
@@ -598,6 +612,63 @@ Ocean mixing transfers heat and salt between water masses in the ocean.
     "LLM 层：judge timeless 拒收并记录原因",
     llmJudgeReject.qas.length === 0 && (llmJudgeReject.rejectedParagraphs || []).some((r) => /^llm_judge_not_timeless/.test(r.reason)),
     JSON.stringify(llmJudgeReject.rejectedParagraphs)
+  );
+
+  // 覆盖补全 pass：首轮只抽到 1 条，但该段有两个知识 cue，应再请求缺失项。
+  const LLM_COV_MD = `<!-- 来源: wikitext/Ocean mixing.txt · https://example.org/wiki/Ocean_mixing -->
+
+# Ocean mixing
+
+## Notes
+
+Ocean mixing is a type of turbulent diffusion that transfers heat and salt between water masses. Because the ocean is stratified, it is driven by winds and tides.
+`;
+  llmClient.chatCompletion = async (_cfg, prompt) => {
+    if (/Additional coverage pass/.test(prompt)) {
+      return JSON.stringify({
+        answerable: true,
+        items: [
+          {
+            question: "What drives ocean mixing in a stratified ocean?",
+            answer: "Ocean mixing is driven by winds and tides because the ocean is stratified.",
+            evidence_quotes: ["Because the ocean is stratified, it is driven by winds and tides."],
+            knowledge_type: "mechanism",
+            time_sensitivity: "stable",
+            subject: "Ocean mixing",
+          },
+        ],
+        reason: "",
+      });
+    }
+    return JSON.stringify({
+      answerable: true,
+      items: [
+        {
+          question: "What does ocean mixing transfer between water masses?",
+          answer: "Ocean mixing transfers heat and salt between water masses.",
+          evidence_quotes: ["Ocean mixing is a type of turbulent diffusion that transfers heat and salt between water masses."],
+          knowledge_type: "mechanism",
+          time_sensitivity: "stable",
+          subject: "Ocean mixing",
+        },
+      ],
+      reason: "",
+    });
+  };
+  const llmCoverage = await llmQa.extractWikiQAsLlm(LLM_COV_MD, { fileStem: "Ocean mixing", relFile: "markdown/Ocean mixing.md" }, {
+    enabled: true,
+    generator: { endpoint: "http://mock/v1", modelId: "mock-gen" },
+    concurrency: 1,
+    retries: 0,
+    verify: false,
+    maxItemsPerParagraph: 3,
+    fallbackToRules: false,
+  });
+  llmClient.chatCompletion = origChat;
+  check(
+    "LLM 层：覆盖补全 pass 追补缺失知识点",
+    llmCoverage.qas.length === 2 && llmCoverage.llm.coveragePasses >= 1 && llmCoverage.llm.coverageAdded === 1,
+    JSON.stringify({ qas: llmCoverage.qas.map((q) => q.question), llm: llmCoverage.llm })
   );
 
   // overview-only 重生成：清理旧 overview 文件，保留 test-record 等其他文件
