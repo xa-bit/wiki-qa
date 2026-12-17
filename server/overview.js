@@ -265,13 +265,13 @@ function partEntries(part) {
 }
 
 function sourceStyle(color) {
-  if (!color) return ' style="margin:5px 0;"';
-  return ` style="background-color:${color.bg}; box-shadow:0 0 0 2px ${color.bg}, 0 1px 3px rgba(0,0,0,0.08); border-radius:6px; padding:6px 8px; margin:5px 0;"`;
+  if (!color) return ' style="margin:6px 0;"';
+  return ` style="background-color:${color.bg}; box-shadow:0 0 0 2px ${color.bg}, 0 1px 3px rgba(0,0,0,0.08); border-radius:6px; padding:6px 8px; margin:6px 0;"`;
 }
 
 function qaStyle(color) {
-  if (!color) return ' style="background:#ffffff; box-shadow:0 1px 4px rgba(0,0,0,0.10); border-radius:6px; padding:7px 9px; margin:7px 0;"';
-  return ` style="background-color:${color.bg}; box-shadow:0 0 0 2px ${color.bg}, 0 1px 4px rgba(0,0,0,0.10); border-radius:6px; padding:7px 9px; margin:7px 0;"`;
+  if (!color) return ' style="background:#ffffff; box-shadow:0 1px 4px rgba(0,0,0,0.10); border-radius:6px; padding:7px 9px; margin:6px 0;"';
+  return ` style="background-color:${color.bg}; box-shadow:0 0 0 2px ${color.bg}, 0 1px 4px rgba(0,0,0,0.10); border-radius:6px; padding:7px 9px; margin:6px 0;"`;
 }
 
 function splitTextParagraphs(text) {
@@ -305,36 +305,22 @@ function findParagraphIndex(paragraphs, answer) {
   return best;
 }
 
-function renderSourceBlock(block, paragraphColors) {
+function renderBlockHeading(block) {
   if (!block) return "";
-  if (block.kind === "unmapped") {
-    const color = paragraphColors && paragraphColors[0];
-    return `<div${sourceStyle(color || null)}><em>${escapeHtml(block.heading || "(source block not located)")}</em></div>`;
-  }
-  const paragraphs =
-    Array.isArray(block.paragraphs) && block.paragraphs.length ? block.paragraphs : splitTextParagraphs(block.text);
-  const colors = Array.isArray(paragraphColors) ? paragraphColors : [];
-  const body = paragraphs
-    .map((p, i) => `<div${sourceStyle(colors[i] || null)}>${mdToHtml(p)}</div>`)
-    .join("");
   if (block.kind === "definition") {
-    return (
-      `<div style="font-weight:700; margin:3px 0;">${escapeHtml(block.heading || "Definition")}</div>` +
-      body
-    );
+    return `<div style="font-weight:700; margin:3px 0;">${escapeHtml(block.heading || "Definition")}</div>`;
   }
   if (block.kind === "lead") {
-    return (
-      `<div style="font-size:12px; color:#666; font-weight:600; margin:2px 0;">Lead</div>` +
-      body
-    );
+    return `<div style="font-size:12px; color:#666; font-weight:600; margin:2px 0;">Lead</div>`;
   }
+  if (!block.heading) return "";
   const depth = block.path && block.path.length ? block.path.length : 1;
   const tag = depth <= 1 ? "h4" : depth === 2 ? "h5" : "h6";
-  return (
-    `<${tag} style="margin:12px 0 4px; font-size:${depth <= 1 ? "15px" : depth === 2 ? "14px" : "13px"};">${escapeHtml(block.heading || "")}</${tag}>` +
-    body
-  );
+  return `<${tag} style="margin:12px 0 4px; font-size:${depth <= 1 ? "15px" : depth === 2 ? "14px" : "13px"};">${escapeHtml(block.heading)}</${tag}>`;
+}
+
+function renderSourceParagraph(text, color) {
+  return `<div${sourceStyle(color || null)}>${mdToHtml(text)}</div>`;
 }
 
 function renderQaCard(row, color, index) {
@@ -350,15 +336,21 @@ function renderQaCard(row, color, index) {
   );
 }
 
-/** 渲染一个单元的左右两栏；colorIndex 在整个分部内累加。 */
+/**
+ * 渲染一个单元的对齐行：每个源段落占一行，左栏是该段落，右栏是从该段落生成的 QA。
+ * 同一段落的多条 QA 在右栏纵向排列；无 QA 的源段落保留左栏（右栏留白）。
+ * colorIndex 在整个分部内累加。
+ */
 function renderUnit(unit, colorState) {
   const rowColors = new Map();
-  const paragraphColorsByBlock = new Map();
+  const rowNumbers = new Map();
+  (unit.rows || []).forEach((row, i) => rowNumbers.set(row, i + 1));
+  const alignedRows = [];
   for (const b of unit.blocks) {
     const br = unit.rowsByBlock.get(b.id) || [];
-    if (!br.length) continue;
-    const paragraphs =
+    const rawParagraphs =
       Array.isArray(b.paragraphs) && b.paragraphs.length ? b.paragraphs : splitTextParagraphs(b.text);
+    const paragraphs = rawParagraphs.length ? rawParagraphs : [""];
     const groups = new Map();
     for (const row of br) {
       const explicit = row && row.source ? row.source.paragraph_index : null;
@@ -376,16 +368,36 @@ function renderUnit(unit, colorState) {
       if (colors[idx] == null) colors[idx] = color;
       for (const row of groups.get(idx)) rowColors.set(row, color);
     }
-    paragraphColorsByBlock.set(b.id, colors);
+    if (b.kind === "unmapped") {
+      const color = colors[0] || null;
+      const groupRows = groups.get(0) || br;
+      alignedRows.push({
+        left: `<div${sourceStyle(color)}><em>${escapeHtml(b.heading || "(source block not located)")}</em></div>`,
+        right: groupRows.map((row) => renderQaCard(row, rowColors.get(row), rowNumbers.get(row))).join(""),
+      });
+      continue;
+    }
+    const heading = renderBlockHeading(b);
+    if (heading) alignedRows.push({ left: heading, right: "" });
+    if (!rawParagraphs.length) {
+      const groupRows = groups.get(0) || [];
+      if (groupRows.length) {
+        alignedRows.push({
+          left: "",
+          right: groupRows.map((row) => renderQaCard(row, rowColors.get(row), rowNumbers.get(row))).join(""),
+        });
+      }
+      continue;
+    }
+    for (let i = 0; i < rawParagraphs.length; i++) {
+      const groupRows = groups.get(i) || [];
+      alignedRows.push({
+        left: renderSourceParagraph(rawParagraphs[i], colors[i] || null),
+        right: groupRows.map((row) => renderQaCard(row, rowColors.get(row), rowNumbers.get(row))).join(""),
+      });
+    }
   }
-  let left = "";
-  for (const b of unit.blocks) left += renderSourceBlock(b, paragraphColorsByBlock.get(b.id) || []);
-  let right = "";
-  const withColor = unit.rows.map((r) => ({ row: r, color: rowColors.get(r) || null }));
-  withColor.forEach(({ row, color }, i) => {
-    right += renderQaCard(row, color, i + 1);
-  });
-  return { left, right };
+  return alignedRows;
 }
 
 function sourceBlocksSummary(part) {
@@ -432,7 +444,7 @@ function renderReviewNeededPanel(entry) {
 }
 
 function renderEntryUnit(unit, colorState, ctx) {
-  const { left, right } = renderUnit(unit, colorState);
+  const alignedRows = renderUnit(unit, colorState);
   const title = unit.entry.title || unit.entryKey;
   const partLabel = unit.entryPartCount > 1 ? ` (source part ${unit.entryPart}/${unit.entryPartCount})` : "";
   const anchor = `entry-${ctx.unitIndex}`;
@@ -461,6 +473,19 @@ function renderEntryUnit(unit, colorState, ctx) {
     .join(" · ");
   const rejectedPanel = unit.entryPart === 1 ? renderRejectedPanel(unit.entry) : "";
   const reviewPanel = unit.entryPart === 1 ? renderReviewNeededPanel(unit.entry) : "";
+  const leftCellStyle = "width:50%; vertical-align:top; border-right:1px solid #c8c8c8; padding:8px 14px 0 0; overflow-wrap:anywhere;";
+  const rightCellStyle = "width:50%; vertical-align:top; padding:8px 0 0 14px; overflow-wrap:anywhere;";
+  const rowsHtml = alignedRows.length
+    ? alignedRows
+        .map(
+          (row) =>
+            `<tr>` +
+            `<td style="${leftCellStyle}">${row.left || ""}</td>` +
+            `<td style="${rightCellStyle}">${row.right || ""}</td>` +
+            `</tr>`
+        )
+        .join("\n")
+    : `<tr><td style="${leftCellStyle}"><div style="color:#999;">(no source text)</div></td><td style="${rightCellStyle}"><div style="color:#999;">(no QA)</div></td></tr>`;
   return (
     `<a id="${anchor}"></a>\n` +
     `### ${escapeHtml(title)}${escapeHtml(partLabel)}\n\n` +
@@ -469,10 +494,7 @@ function renderEntryUnit(unit, colorState, ctx) {
     `<thead><tr>` +
     `<th style="width:50%; text-align:left; font-size:12px; color:#555; padding:4px 14px 6px 0; border-bottom:1px solid #c8c8c8;">Source article (cleaned useful content)</th>` +
     `<th style="width:50%; text-align:left; font-size:12px; color:#555; padding:4px 0 6px 14px; border-bottom:1px solid #c8c8c8;">Generated QA</th>` +
-    `</tr></thead>\n<tr>` +
-    `<td style="width:50%; vertical-align:top; border-right:1px solid #c8c8c8; padding:8px 14px 0 0; overflow-wrap:anywhere;">${left || '<div style="color:#999;">(no source text)</div>'}</td>` +
-    `<td style="width:50%; vertical-align:top; padding:8px 0 0 14px; overflow-wrap:anywhere;">${right || '<div style="color:#999;">(no QA)</div>'}</td>` +
-    `</tr>\n</table>\n` +
+    `</tr></thead>\n<tbody>\n${rowsHtml}\n</tbody>\n</table>\n` +
     reviewPanel +
     rejectedPanel
   );
@@ -504,7 +526,7 @@ function renderPart(part, partIndex, parts, ctx) {
       : `> Capacity: up to ${ctx.maxEntries} entries per part and ~≤${ctx.maxChars} chars of source + QA; larger sets are split into additional parts to keep preview responsive.`,
     ...(nav.length ? [`> Navigation: ${nav.join(" · ")}`] : []),
     "",
-    `> 🎨 **Highlight guide**: a highlighted paragraph in the left column is the source paragraph for a QA; the QA card with the same color in the right column was generated from that paragraph (chunks from the same paragraph share a color). Colors cycle through 8 shades (yellow · green · blue · purple · orange · teal · brown · slate) with a highlight shadow.`,
+    `> 🎨 **Highlight guide**: a highlighted paragraph in the left column is the source paragraph for a QA; the QA card with the same color in the right column was generated from that paragraph (chunks from the same paragraph share a color). Colors cycle through 8 shades (yellow · green · blue · purple · orange · teal · brown · slate) with a highlight shadow. Each source paragraph sits in its own table row, and its generated QA cards start at the same top position in the right cell; paragraphs without QA keep an empty right cell.`,
     `> 📖 **Left-column scope**: definition box + lead + body sections; noise such as References / See also / Related articles / author boxes / captions / formula tables is excluded. Unhighlighted paragraphs are kept source text that produced no QA, so omissions stay visible for manual review.`,
     "",
     `## Entries and QA in this part`,
@@ -589,7 +611,7 @@ function renderIndex({ entries, withQa, parts, qaTotal, collection, generatedAt,
     `> Generated: ${generatedAt}  ·  Output: \`${outputDir || "qa/"}\`  ·  ${entries.length} processed entries / ${qaTotal} QA`,
     `> Capacity: up to ${maxEntries} wiki entries per part and ~≤${maxChars} chars of source + QA (larger sets are split to keep preview responsive).`,
     `> Left column: cleaned source article (definition box + lead + body sections; References / See also / author boxes / captions / formula tables excluded). Right column: generated QA.`,
-    `> Each QA source paragraph and its QA card share the same cyclic highlight color/shadow; matching colors on both sides correspond. Unhighlighted left text is kept source text with no QA.`,
+    `> Each QA source paragraph and its QA card share the same cyclic highlight color/shadow; matching colors on both sides correspond. Each source paragraph occupies its own row, with its QA cards starting at the same top position in the right cell. Unhighlighted left text is kept source text with no QA.`,
     "",
     `## Part files (${parts.length})`,
     "",

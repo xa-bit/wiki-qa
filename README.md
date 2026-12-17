@@ -199,6 +199,7 @@ npm run overview:all                                                    # 从各
 
 - **左栏**：清理后的完整有用信息 = Definition 定义框 + 导言 + 正文章节（含未生成 QA 的段落）；References / See also / Related articles / 作者/评审框 / 图注 / 公式表 / COMET 元数据与教学目标等噪声不进入。
 - **右栏**：生成的 QA 卡片（标注 `label · knowledge_type · time_sensitivity`）；每个源**段落**与对应 QA 使用同一种 8 色循环高亮 + `box-shadow`；左右同色即对应；同一段拆出的 part 共用颜色。
+- **上下对齐**：每个源段落单独占一个表格行，同一行右栏从该段落生成的 QA 卡片与该段落顶部对齐（同一段多张 QA 卡片在右栏纵向排列）；无 QA 的源段落保留左栏、右栏留白，从而浏览时左右始终一一对应。
 - **条目元信息**：语言、源文件、页面、revid、领域相关性（`score/3 level`）、别名/全称、生成方式、QA 数。
 - **被拒段落 / 人工判定**：每个条目下方可展开 `<details>被拒 / 跳过段落及原因（N）</details>` 与 `<details>需人工判定 / 规则冲突（N）</details>`（`review_needed`），列出 reason、section/block_id/paragraph_index 与文本片段。
 - **列表**：列表导语（以 `:` 结尾）与紧随的列表/条款合并为一个段落块；有序列表保留原始编号（`<li value="3">` / `start`），不再全部显示成 `1.`。

@@ -626,6 +626,41 @@ check("每个 overview ≤2 个条目", packed.parts.length === 2 && packed.part
 check("overview 默认容量常量", overview.MAX_ENTRIES_PER_OVERVIEW === 30 && overview.MAX_CHARS_PER_OVERVIEW === 150000, JSON.stringify({ e: overview.MAX_ENTRIES_PER_OVERVIEW, c: overview.MAX_CHARS_PER_OVERVIEW }));
 check("overview 高亮/转义工具", overview.escapeHtml("<x>") === "&lt;x&gt;" && overview.mdToHtml("**bold**").includes("<strong>bold</strong>"));
 
+console.log("\n== Overview 对齐布局 ==");
+{
+  const alignEntry = {
+    title: "Align entry",
+    language: "en",
+    relFile: "markdown/Align entry.md",
+    rows: [
+      {
+        id: "align-q1",
+        question: "Q for second paragraph?",
+        answer: "Answer for second paragraph.",
+        label: "lead",
+        source: { block_id: "lead", paragraph_index: 1 },
+      },
+    ],
+    blocks: [{ id: "lead", kind: "lead", text: "First paragraph without QA.\n\nSecond paragraph with QA." }],
+  };
+  const built = overview.buildSingleOverview({ entries: [alignEntry], collection: "Align Test", outputDir: "qa/" });
+  const rows = built.index.markdown.split(/<tr>|<\/tr>/);
+  const qaRow = rows.find((r) => r.includes("Q for second paragraph?"));
+  check(
+    "overview 每个源段落独立成行，QA 与对应段落同行",
+    !!qaRow && qaRow.includes("Second paragraph with QA.") && !qaRow.includes("First paragraph without QA."),
+    qaRow && qaRow.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300)
+  );
+  check(
+    "overview 无 QA 段落保留左栏并右栏留白",
+    rows.some((r) => r.includes("First paragraph without QA.") && /<td[^>]*>\s*<\/td>/.test(r)),
+    rows
+      .filter((r) => r.includes("First paragraph without QA."))
+      .map((r) => r.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim())
+      .join(" | ")
+  );
+}
+
 console.log("\n== 真实样例：Coastal Wiki 前 10 条 ==");
 const REAL_ROOT = process.env.WIKI_QA_INPUT || "/Users/xsc/d/wiki/costal wiki";
 async function realTests() {
