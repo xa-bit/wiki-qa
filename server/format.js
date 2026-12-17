@@ -242,7 +242,7 @@ const STABILITY_PATTERNS = [
 /** Organization / agency / service names that act as institutional subjects. */
 const ORGANIZATION_REFERENCE_PATTERNS = [
   /\b(?:NOAA|NASA|IPCC|NWS|NTWC|PTWC|USGS|FEMA|WMO|UNESCO|NHC|WPC|SPC|NCEP)\b/i,
-  /\b(?:U\.S\.|US|United States|National|Federal|International|World|Global|Regional|Pacific|Atlantic)\b[^?.!]{0,100}\b(?:cent(?:er|re)s?|agenc(?:y|ies)|administrations?|services?|institutes?|offices?|bureaus?|departments?|organizations?|programs?|projects?|companies|company|associations?|societies?|foundations?|commissions?|councils?|committees?|unions?)\b/i,
+  /\b(?:U\.S\.|US|United States|National|Federal|International|World|Global|Regional|Pacific|Atlantic)\b[^?.!,;:]{0,80}\b(?:cent(?:er|re)s?|agenc(?:y|ies)|administrations?|services?|institutes?|offices?|bureaus?|departments?|organizations?|programs?|projects?|companies|company|associations?|societies?|foundations?|commissions?|councils?|committees?|unions?)\b/i,
   /\b(?:warning\s+cent(?:er|re)s?|tsunami\s+warning\s+cent(?:er|re)s?|weather\s+service|forecast\s+office|research\s+cent(?:er|re)s?)\b/i,
 ];
 
@@ -275,7 +275,7 @@ const HISTORICAL_EVENT_PATTERNS = [
     label: "specific_year_event",
   },
   {
-    re: /\b(?:established|founded|created|formed|built|opened|launched)\b[^.]{0,120}\b(?:1[89]|20)\d{2}\b/i,
+    re: /\b(?:established|founded|created|formed|built|opened|launched)\b\s+(?:on|in|after|following|during)\s+[^.]{0,120}\b(?:1[89]|20)\d{2}\b/i,
     label: "specific_year_event",
   },
   {
@@ -287,11 +287,15 @@ const HISTORICAL_EVENT_PATTERNS = [
 /** Course / lesson / module meta language. */
 const COURSE_META_PATTERNS = [
   {
-    re: /\b(?:this|the|a|an|our|their)\s+(?:[a-z0-9.'-]+\s+){0,6}(?:lesson|module|course|webcast|presentation|training|exercise|activity|workshop|syllabus|curriculum)\b/i,
+    re: /\b(?:this|the|our)\s+(?:[a-z0-9.'-]+\s+){0,6}(?:lesson|module|webcast|tutorial|workshop|syllabus|curriculum)\b/i,
     label: "course_or_module_description",
   },
   {
-    re: /\b(?:lesson|module|webcast|presentation|training|exercise|activity|workshop)\s+(?:on|about|for|covers?|describes?|introduces?|presents?|examines?|discusses?|provides?|contains?|includes?|is\s+(?:designed|intended|based))\b/i,
+    re: /\b(?:this|our)\s+course\b|\b(?:the|this|our)\s+course\s+(?:covers?|describes?|introduces?|presents?|examines?|discusses?|provides?|is\s+(?:designed|intended|based)|focuses?|includes?|contains?|consists?)\b|\bcourse\s+(?:description|content|materials?|objectives?|syllabus|curriculum)\b/i,
+    label: "course_or_module_description",
+  },
+  {
+    re: /\b(?:lesson|module|webcast|presentation|training|exercise|activity|workshop)\s+(?:(?:on|about|for)\s+|covers?|describes?|introduces?|presents?|examines?|discusses?|provides?|contains?|includes?|uses?|used|is\s+(?:designed|intended|based))\b/i,
     label: "course_or_module_description",
   },
   {
@@ -315,7 +319,7 @@ const COURSE_META_PATTERNS = [
 /** Awkward modal / hedging question constructions that read unnaturally. */
 const QUESTION_STYLE_PATTERNS = [
   {
-    re: /\bwhat\s+(?:may|might|could)\s+(?:[a-z0-9.'-]+\s+){0,10}(?:include|contain|have|be|provide|consist\s+of)\b/i,
+    re: /\bwhat\s+(?:may|might|could)\s+(?:[a-z0-9.'-]+\s+){0,10}(?:include|contain|consist\s+of)\b/i,
     label: "awkward_modal_question",
   },
   {

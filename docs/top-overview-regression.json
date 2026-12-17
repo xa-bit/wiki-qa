@@ -1,22 +1,15 @@
 {
-  "generated_at": "2026-12-17T21:42:57.480Z",
+  "generated_at": "2026-12-17T22:03:03.887Z",
   "total_entries": 90,
   "total_qa_before": 1031,
-  "total_qa_after": 1128,
+  "total_qa_after": 1121,
   "entries_with_more_qa": [
-    {
-      "collection": "AMS Glossary of Meteorology",
-      "file": "cotidal-line.md",
-      "before": 1,
-      "after": 2,
-      "added": 1
-    },
     {
       "collection": "AMS Glossary of Meteorology",
       "file": "high-level-thunderstorm.md",
       "before": 2,
-      "after": 3,
-      "added": 2
+      "after": 4,
+      "added": 3
     },
     {
       "collection": "AMS Glossary of Meteorology",
@@ -33,18 +26,11 @@
       "added": 2
     },
     {
-      "collection": "AMS Glossary of Meteorology",
-      "file": "tide-gauge.md",
-      "before": 3,
-      "after": 4,
-      "added": 3
-    },
-    {
       "collection": "COMET MetEd",
       "file": "00204 - Landfalling Fronts and Cyclones.md",
       "before": 2,
       "after": 3,
-      "added": 3
+      "added": 2
     },
     {
       "collection": "COMET MetEd",
@@ -64,49 +50,49 @@
       "collection": "NOAA JetStream",
       "file": "Bow Echoes.md",
       "before": 14,
-      "after": 19,
-      "added": 19
+      "after": 23,
+      "added": 22
     },
     {
       "collection": "NOAA JetStream",
       "file": "Constant Pressure Charts_ 500 mb.md",
       "before": 9,
-      "after": 17,
-      "added": 16
+      "after": 15,
+      "added": 15
     },
     {
       "collection": "NOAA JetStream",
       "file": "Global Atmospheric Circulations.md",
       "before": 15,
-      "after": 19,
-      "added": 15
+      "after": 18,
+      "added": 13
     },
     {
       "collection": "NOAA JetStream",
       "file": "Hurricane Damage Potential.md",
       "before": 14,
-      "after": 20,
-      "added": 18
+      "after": 19,
+      "added": 17
     },
     {
       "collection": "NOAA JetStream",
       "file": "Life Cycle of a Thunderstorm.md",
       "before": 5,
       "after": 8,
-      "added": 8
+      "added": 7
     },
     {
       "collection": "NOAA JetStream",
       "file": "Radar Images_ Precipitation Estimation.md",
       "before": 5,
       "after": 6,
-      "added": 2
+      "added": 3
     },
     {
       "collection": "NOAA JetStream",
       "file": "Sea Water.md",
       "before": 15,
-      "after": 20,
+      "after": 19,
       "added": 18
     },
     {
@@ -114,70 +100,77 @@
       "file": "The Atmospheric Window.md",
       "before": 9,
       "after": 13,
-      "added": 8
+      "added": 10
     },
     {
       "collection": "NOAA JetStream",
       "file": "The Positive and Negative Side of Lightning.md",
       "before": 12,
-      "after": 20,
-      "added": 17
+      "after": 17,
+      "added": 15
     },
     {
       "collection": "NOAA JetStream",
       "file": "Tides.md",
       "before": 16,
-      "after": 24,
-      "added": 20
+      "after": 23,
+      "added": 17
     },
     {
       "collection": "NOAA JetStream",
       "file": "Tsunami Generation_ Volcanoes.md",
       "before": 5,
       "after": 8,
-      "added": 7
+      "added": 8
     },
     {
       "collection": "NOAA JetStream",
       "file": "Types of Derechos.md",
       "before": 14,
-      "after": 18,
-      "added": 14
+      "after": 17,
+      "added": 13
     },
     {
       "collection": "NOAA JetStream",
       "file": "Weather Models.md",
       "before": 20,
-      "after": 30,
+      "after": 28,
       "added": 25
     },
     {
       "collection": "NOAA Resource Collections",
-      "file": "El Niño and La Niña.md",
-      "before": 8,
-      "after": 9,
-      "added": 8
+      "file": "Climate data monitoring.md",
+      "before": 4,
+      "after": 5,
+      "added": 5
     },
     {
       "collection": "NOAA Resource Collections",
       "file": "Ocean acidification.md",
       "before": 11,
-      "after": 15,
+      "after": 16,
       "added": 14
     },
     {
       "collection": "NOAA Resource Collections",
       "file": "Ocean floor features.md",
       "before": 25,
-      "after": 31,
+      "after": 28,
       "added": 22
+    },
+    {
+      "collection": "NOAA Resource Collections",
+      "file": "Oil spills.md",
+      "before": 25,
+      "after": 30,
+      "added": 19
     },
     {
       "collection": "NOAA Resource Collections",
       "file": "Tides.md",
       "before": 61,
-      "after": 68,
-      "added": 42
+      "after": 67,
+      "added": 47
     },
     {
       "collection": "NOAA Resource Collections",
@@ -190,21 +183,21 @@
       "collection": "costal wiki",
       "file": "4-(dimethylbutylamino)diphenylamin.md",
       "before": 6,
-      "after": 8,
-      "added": 8
+      "after": 9,
+      "added": 9
     },
     {
       "collection": "costal wiki",
-      "file": "Amerikaanse zwaardschede.md",
-      "before": 43,
-      "after": 45,
-      "added": 34
+      "file": "Aegean Islands.md",
+      "before": 9,
+      "after": 11,
+      "added": 9
     },
     {
       "collection": "costal wiki",
       "file": "Application of data loggers to seabirds.md",
       "before": 7,
-      "after": 14,
+      "after": 13,
       "added": 11
     },
     {
@@ -212,56 +205,42 @@
       "file": "Bar.md",
       "before": 5,
       "after": 8,
-      "added": 7
+      "added": 5
     },
     {
       "collection": "costal wiki",
       "file": "Beach Cusps.md",
       "before": 35,
-      "after": 40,
-      "added": 32
+      "after": 44,
+      "added": 34
     },
     {
       "collection": "costal wiki",
       "file": "Bedforms and roughness.md",
       "before": 109,
-      "after": 144,
-      "added": 116
-    },
-    {
-      "collection": "costal wiki",
-      "file": "Buoyancy.md",
-      "before": 1,
-      "after": 2,
-      "added": 1
+      "after": 138,
+      "added": 115
     },
     {
       "collection": "中文维基百科",
       "file": "全球暖化在北极的影响.md",
       "before": 122,
-      "after": 148,
+      "after": 153,
       "added": 132
-    },
-    {
-      "collection": "中文维基百科",
-      "file": "准地转方程.md",
-      "before": 16,
-      "after": 17,
-      "added": 14
     },
     {
       "collection": "中文维基百科",
       "file": "北大西洋涛动.md",
       "before": 22,
-      "after": 28,
-      "added": 26
+      "after": 27,
+      "added": 27
     },
     {
       "collection": "中文维基百科",
       "file": "地球長波輻射.md",
       "before": 11,
-      "after": 14,
-      "added": 7
+      "after": 12,
+      "added": 10
     },
     {
       "collection": "中文维基百科",
@@ -269,6 +248,13 @@
       "before": 3,
       "after": 5,
       "added": 4
+    },
+    {
+      "collection": "中文维基百科",
+      "file": "季节性滞后.md",
+      "before": 2,
+      "after": 3,
+      "added": 2
     }
   ],
   "entries_with_fewer_qa": [
@@ -281,10 +267,10 @@
     },
     {
       "collection": "AMS Glossary of Meteorology",
-      "file": "cloud-chart.md",
-      "before": 1,
-      "after": 0,
-      "removed": 1
+      "file": "barotropic-disturbance.md",
+      "before": 3,
+      "after": 2,
+      "removed": 2
     },
     {
       "collection": "COMET MetEd",
@@ -330,13 +316,6 @@
     },
     {
       "collection": "COMET MetEd",
-      "file": "01212 - Quiz Analysis Testing.md",
-      "before": 3,
-      "after": 0,
-      "removed": 3
-    },
-    {
-      "collection": "COMET MetEd",
       "file": "01272 - Using NWP Lightning Products in Forecasting.md",
       "before": 2,
       "after": 0,
@@ -346,28 +325,35 @@
       "collection": "COMET MetEd",
       "file": "01408 - Basic Satellite and NWP Integration.md",
       "before": 3,
-      "after": 1,
+      "after": 2,
       "removed": 3
+    },
+    {
+      "collection": "COMET MetEd",
+      "file": "10053 - NWP_ Applications of Probabilistic Principles.md",
+      "before": 1,
+      "after": 0,
+      "removed": 1
     },
     {
       "collection": "COMET MetEd",
       "file": "10165 - NBM Precipitation Products.md",
       "before": 2,
-      "after": 1,
+      "after": 0,
       "removed": 2
     },
     {
       "collection": "COMET MetEd",
       "file": "10328 - Satellite Analysis of Fog in Warm Water Areas.md",
       "before": 2,
-      "after": 0,
+      "after": 1,
       "removed": 2
     },
     {
       "collection": "NOAA JetStream",
       "file": "Detection, Warning, and Forecasting.md",
       "before": 28,
-      "after": 17,
+      "after": 21,
       "removed": 23
     },
     {
@@ -381,7 +367,7 @@
       "collection": "NOAA Resource Collections",
       "file": "Carbon cycle.md",
       "before": 10,
-      "after": 8,
+      "after": 6,
       "removed": 10
     },
     {
@@ -395,8 +381,15 @@
       "collection": "NOAA Resource Collections",
       "file": "Climate.md",
       "before": 3,
-      "after": 2,
-      "removed": 2
+      "after": 1,
+      "removed": 3
+    },
+    {
+      "collection": "NOAA Resource Collections",
+      "file": "El Niño and La Niña.md",
+      "before": 8,
+      "after": 7,
+      "removed": 7
     },
     {
       "collection": "NOAA Resource Collections",
@@ -414,59 +407,38 @@
     },
     {
       "collection": "NOAA Resource Collections",
-      "file": "Oil spills.md",
-      "before": 25,
-      "after": 24,
-      "removed": 14
-    },
-    {
-      "collection": "NOAA Resource Collections",
       "file": "Real-time data resources.md",
       "before": 9,
       "after": 1,
-      "removed": 9
-    },
-    {
-      "collection": "NOAA Resource Collections",
-      "file": "Tsunamis.md",
-      "before": 16,
-      "after": 15,
-      "removed": 13
+      "removed": 8
     },
     {
       "collection": "NOAA Resource Collections",
       "file": "Weather and atmosphere.md",
       "before": 3,
       "after": 2,
-      "removed": 2
-    },
-    {
-      "collection": "costal wiki",
-      "file": "Aegean Islands.md",
-      "before": 9,
-      "after": 8,
-      "removed": 7
+      "removed": 3
     },
     {
       "collection": "costal wiki",
       "file": "Artificial Neural Networks and coastal applications.md",
       "before": 92,
-      "after": 90,
-      "removed": 74
+      "after": 84,
+      "removed": 75
     },
     {
       "collection": "costal wiki",
       "file": "Boulogne-sur-Mer.md",
       "before": 5,
-      "after": 4,
+      "after": 2,
       "removed": 4
     },
     {
       "collection": "costal wiki",
       "file": "Bricqueville-sur-Mer.md",
       "before": 5,
-      "after": 1,
-      "removed": 4
+      "after": 3,
+      "removed": 5
     },
     {
       "collection": "costal wiki",
@@ -479,8 +451,8 @@
       "collection": "中文维基百科",
       "file": "Argo计划.md",
       "before": 19,
-      "after": 12,
-      "removed": 18
+      "after": 14,
+      "removed": 17
     },
     {
       "collection": "中文维基百科",
@@ -493,16 +465,11 @@
       "collection": "中文维基百科",
       "file": "大陆坡.md",
       "before": 17,
-      "after": 15,
-      "removed": 14
+      "after": 14,
+      "removed": 11
     }
   ],
   "entries_now_zero": [
-    {
-      "collection": "AMS Glossary of Meteorology",
-      "file": "cloud-chart.md",
-      "before": 1
-    },
     {
       "collection": "COMET MetEd",
       "file": "00106 - Feature Identification Exercises_ Clouds, Snow, and Ice Using MODIS.md",
@@ -530,17 +497,17 @@
     },
     {
       "collection": "COMET MetEd",
-      "file": "01212 - Quiz Analysis Testing.md",
-      "before": 3
-    },
-    {
-      "collection": "COMET MetEd",
       "file": "01272 - Using NWP Lightning Products in Forecasting.md",
       "before": 2
     },
     {
       "collection": "COMET MetEd",
-      "file": "10328 - Satellite Analysis of Fog in Warm Water Areas.md",
+      "file": "10053 - NWP_ Applications of Probabilistic Principles.md",
+      "before": 1
+    },
+    {
+      "collection": "COMET MetEd",
+      "file": "10165 - NBM Precipitation Products.md",
       "before": 2
     }
   ],
@@ -549,44 +516,44 @@
   "collection_totals": {
     "AMS Glossary of Meteorology": {
       "before": 32,
-      "after": 35,
+      "after": 34,
       "entries": 15,
-      "added": 24,
-      "removed": 21
+      "added": 21,
+      "removed": 19
     },
     "COMET MetEd": {
       "before": 29,
-      "after": 12,
+      "after": 15,
       "entries": 15,
-      "added": 10,
+      "added": 13,
       "removed": 27
     },
     "NOAA JetStream": {
       "before": 195,
-      "after": 252,
+      "after": 248,
       "entries": 15,
       "added": 211,
-      "removed": 154
+      "removed": 158
     },
     "NOAA Resource Collections": {
       "before": 213,
       "after": 195,
       "entries": 15,
-      "added": 137,
-      "removed": 155
+      "added": 146,
+      "removed": 164
     },
     "costal wiki": {
       "before": 330,
-      "after": 374,
+      "after": 366,
       "entries": 15,
-      "added": 293,
-      "removed": 249
+      "added": 291,
+      "removed": 255
     },
     "中文维基百科": {
       "before": 232,
-      "after": 260,
+      "after": 263,
       "entries": 15,
-      "added": 220,
+      "added": 223,
       "removed": 192
     }
   },
@@ -623,23 +590,27 @@
         "What do tsunami forecasts provide to local officials to guide evacuation decisions?"
       ],
       "after": [
+        "What is a tsunami warning center?",
         "Can scientists predict when and where the next tsunami will strike?",
-        "What do tsunami warning center scientists rely on to detect and analyze earthquakes and observe tsunamis?",
-        "What does the term \"seismic\" mean?",
-        "What do seismic networks consist of, and what do they do?",
+        "What information do tsunami warning center scientists depend on to detect and analyze earthquakes and observe tsunamis?",
+        "What does the term seismic mean?",
+        "What are seismic networks composed of, and what do they do?",
         "How much faster do seismic waves travel than tsunamis?",
-        "What alert levels do initial tsunami messages provide?",
+        "Why must tsunami assessment rely on preliminary seismic information rather than waiting for tsunami observations?",
+        "What alert levels are provided in initial tsunami messages for U.S. and Canadian coasts?",
         "What information do initial tsunami messages contain besides alert levels?",
         "What information do tsunami messages include when a tsunami is suspected?",
-        "Who receives tsunami messages, and through what means are they sent?",
+        "Through which channels and to whom are tsunami messages sent?",
+        "What can water-level network monitoring be used to do with tsunami messages?",
         "What is the full name of the DART system used for tsunami detection?",
-        "How do DART systems measure a passing tsunami in the deep ocean?",
-        "In which ocean regions are the U.S. DART systems located?",
+        "How do DART systems detect a passing tsunami?",
+        "How many DART systems make up the U.S. tsunami detection network?",
         "What determines how long it takes to detect a tsunami?",
-        "What is the normal time frame for detecting a tsunami?",
+        "What are the normal time frames for detecting a tsunami?",
         "What inputs are used to run tsunami forecast models after a tsunami is detected?",
         "What do tsunami forecast models show about a detected tsunami?",
-        "What impact information do tsunami forecasts provide?"
+        "What impact information do tsunami forecasts provide for coastal locations?",
+        "What information do tsunami forecasts provide to local officials?"
       ]
     },
     "tides": {
@@ -662,56 +633,54 @@
         "When does the smallest difference between high and low tide occur?"
       ],
       "after": [
-        "What is a semi-diurnal tide?",
+        "What are tides?",
         "What is a flood tide?",
         "What is an ebb tide?",
         "What causes tides?",
         "What does the Moon's tidal pull produce in the ocean?",
-        "What causes the observed rise and fall of the tides as the Earth rotates?",
-        "Why does the Moon's gravitational pull produce a bulge of ocean water on the side of the Earth facing away from the Moon as well as on the side facing it?",
-        "What do gravitational forces act on in the context of ocean tides?",
-        "How does the strength of gravitational pull change with the distance between two objects?",
-        "How does the Moon's gravitational pull vary across the Earth, from the near side to the far side?",
-        "What causes the second tidal bulge on the side of the Earth farthest from the Moon?",
-        "How is the tidal force described mathematically in terms of the Moon's pull at different points on Earth?",
-        "What do the two residual forces obtained after subtracting the Moon's mid-range pull at Earth's center represent?",
+        "What causes the observed tides as the Earth rotates?",
+        "Why does the Moon's gravitational pull create a bulge of ocean water on the side of the Earth opposite the Moon as well as on the side facing it?",
+        "What do gravitational forces do to the Earth in relation to the Moon?",
+        "What are ocean tides the most visible indication of?",
+        "What would happen to the Earth if its own gravity did not hold its mass together?",
+        "How are the two tidal bulges described mathematically using vectors?",
         "Why are the tidal bulges on opposite sides of the Earth essentially the same size?",
-        "How do consecutive high tides compare in height, regardless of the Moon's position?",
-        "What factors cause the daily change in tide level to vary from place to place?",
+        "How do consecutive high tides compare in height regardless of the Moon's position?",
+        "What factors cause the daily tide level to vary from one location to another?",
         "What is a diurnal tide?",
         "What are mixed tides?",
-        "How many times do the Earth, Moon, and Sun align and how many times do they form a right angle during one lunar orbit?",
+        "How much can the Earth–Moon distance vary during the Moon's orbit, and why does this matter for tides?",
+        "What are perigee and apogee, and how do they affect tide height?",
+        "How does the inclination of the Moon's orbit affect the north–south orientation of the tidal bulge?",
+        "How many times do the Earth, Moon, and Sun form a line and a right angle during one lunar orbit?",
         "What is a spring tide?",
         "What is a neap tide?",
-        "How many high tides and low tides occur daily at Santa Barbara, CA?",
-        "Around which moon phases does the greatest difference between high and low tide occur, and what are the respective height differences?",
-        "At which moon phases does the smallest difference between high and low tide occur, and what are the respective height differences?"
+        "How many high and low tides occur daily at Santa Barbara, CA?"
       ],
       "after_answers": [
-        "A semi-diurnal tide is a tide in which the ocean water level typically reaches a high and a low twice a day, about six hours apart.",
+        "Tides are a type of wave motion consisting of a change in ocean water level that typically reaches a high and a low twice a day, about six hours apart; this pattern is called a semi-diurnal tide.",
         "A flood tide, also called flow, is the change from low tide to high tide.",
         "An ebb tide is the change from high tide to low tide.",
         "Tides result from the pull of gravity from the Earth alone, between the Earth and the Moon, and between the Earth and the Sun.",
         "The Moon's tidal pull produces a bulge in the ocean water on either side of the Earth, almost in line with the position of the Moon.",
-        "Observed tides result from the Earth rotating under the tidal bulge, so that observers pass beneath the areas where the tidal force acts on the water during each 24-hour rotation.",
-        "Gravitational forces pull not only the oceans but the entire Earth itself, and the pull is uneven because gravity becomes stronger as the distance between two objects decreases. This uneven pull between the side of the Earth closest to the Moon, the side farthest away, and all points in between produces a bulge of ocean water on both sides of the Earth, almost in line with the Moon's position.",
-        "Gravitational forces pull not only the oceans closer to the Moon but also the entire Earth itself; ocean tides are simply the most visible indication of this pull.",
-        "The pull of gravity becomes stronger as the distance between two objects decreases.",
-        "The Moon's gravitational pull is strongest on the part of the Earth closest to the Moon, weaker at the center of the Earth (point \"O\"), and weakest at the point farthest from the Moon (point \"F\"), producing an uneven pull across the planet.",
-        "The uneven gravitational pull stretches the planet slightly toward the Moon, and water on the far side essentially lags behind, creating the second bulge.",
-        "The tidal force is described mathematically using vectors: subtracting the Moon's mid-range pull at the center of the Earth from both the stronger pull at the point closest to the Moon (point \"C\") and the weaker pull at the point farthest from the Moon (point \"F\") leaves two smaller forces.",
-        "The two residual forces are directed one toward the Moon and one away from the Moon, and they describe the two tidal bulges.",
+        "Observed tides result from the Earth rotating under the tidal bulge, so that each 24-hour rotation carries us beneath the areas where the tidal force acts on the water.",
+        "Gravitational forces pull not only the oceans but the entire Earth itself, and because the pull of gravity becomes stronger as the distance between two objects decreases, there is an uneven pull between the side of the Earth closest to the Moon, the side farthest away, and all points in between. Ocean tides are simply the most visible indication of this pull, which produces a bulge in the ocean water on either side of the Earth, almost in line with the position of the Moon.",
+        "Gravitational forces pull the entire Earth itself toward the Moon, not only the oceans.",
+        "Ocean tides are the most visible indication of the gravitational pull acting on the entire Earth.",
+        "Without the Earth's own gravity pulling its mass together, the planet itself would be stretched and pulled apart.",
+        "The two tidal bulges are described by subtracting the Moon's mid-range gravitational pull at the center of the Earth from both the stronger pull at the point closest to the Moon and the weaker pull at the point farthest from the Moon, leaving two smaller forces: one directed toward the Moon and one directed away from the Moon.",
         "The tidal bulges on both sides of the Earth are essentially the same because the difference in gravitational force is constant across the Earth.",
         "Consecutive high tides are nearly the same height each time, regardless of whether the Moon is overhead or on the opposite side of the Earth.",
-        "The daily change in tide level at a given location is affected by many additional factors, including the complex shapes of the oceans and shorelines and the varying depth and configuration of the sea floor, all of which influence the flow and movement of water.",
+        "Daily tide levels vary by location because of the complex shapes of oceans and shorelines and the considerable variation in the depth and configuration of the sea floor, all of which influence the flow and movement of water.",
         "A diurnal tide is a tidal pattern in which a location experiences only one high tide and one low tide each day.",
         "Mixed tides are a tidal pattern in which successive high-water and low-water marks differ appreciably.",
+        "Because the Moon's orbit is an ellipse rather than a circle, the distance between the Earth and Moon can vary by up to 13,000 miles (31,000 km) over the 28-day orbit. Since tidal force increases with decreasing distance, tides are higher when the Moon is at perigee (its closest point to Earth) and lower at apogee (its farthest point).",
+        "Perigee is the Moon's closest point to the Earth, and apogee is its farthest point. Because tidal force increases as distance decreases, tides are higher at perigee and lower at apogee.",
+        "The Moon's orbit is inclined 5° relative to the Earth's rotation, so the north/south orientations of the tidal bulge vary across the Northern and Southern Hemispheres during the 28-day orbital period.",
         "As the Moon completes one orbit around the Earth, the Earth, Moon, and Sun twice form a line and twice form a right angle.",
-        "A spring tide is the tide that occurs when the Earth, Moon, and Sun are in line, around full and new moons, producing the largest difference between high and low tide. The name comes from the water springing or rising up.",
-        "A neap tide is the tide that occurs seven days after either a full or new moon, when the Earth, Moon, and Sun form a right angle and the pull of the Moon and Sun partially cancel each other out. A neap tide has the smallest difference between high and low tide.",
-        "Santa Barbara, CA experiences two high tides and two low tides each day.",
-        "The greatest difference in sea-level height between high and low tide occurs around new and full moons, with differences of 6.27 ft (1.91 m) at new moon and 7.18 ft (2.19 m) at full moon, respectively.",
-        "The smallest difference in sea-level height between high and low tide occurs at the first- and last-quarter moon phases, with differences of 4.72 ft (1.44 m) and 3.16 ft (0.96 m), respectively."
+        "A spring tide is a tide that occurs when the Earth, Moon, and Sun are in line around full and new moons, producing the greatest combined tidal effect of the Moon and Sun and the largest difference between high and low tide.",
+        "A neap tide is the tide that occurs seven days after either a full or new moon, when the Earth, Moon, and Sun form a right angle and the pull of the Moon and Sun partially cancel each other out; it has the smallest difference between high and low tide.",
+        "Santa Barbara, CA experiences two high tides and two low tides each day, with one ebb and flow greater than the other."
       ]
     }
   }

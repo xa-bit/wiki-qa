@@ -236,9 +236,9 @@ function evaluateItem(prep, seg, obj) {
   if (!subj.ok) return { ok: false, reason: "llm_answer_" + subj.reason, retryable: true, snippet: answer };
   const stab = checkStability(question + "\n" + answer);
   if (!stab.ok) return { ok: false, reason: "llm_stability: " + stab.hits.join("；"), retryable: false, snippet: question };
-  const org = checkOrganizationActor(question + "\n" + answer, { title: prep.title, aliases: prep.aliases });
+  const org = checkOrganizationActor(question, { title: prep.title, aliases: prep.aliases });
   if (!org.ok) return { ok: false, reason: "llm_stability: " + org.hits.join("；"), retryable: false, snippet: question };
-  const hist = checkHistoricalEvent(question + "\n" + answer);
+  const hist = checkHistoricalEvent(question);
   if (!hist.ok) return { ok: false, reason: "llm_stability: " + hist.hits.join("；"), retryable: false, snippet: question };
   const courseMeta = checkCourseMeta(question + "\n" + answer);
   if (!courseMeta.ok) return { ok: false, reason: "llm_course_meta: " + courseMeta.hits.join("；"), retryable: true, snippet: question };
