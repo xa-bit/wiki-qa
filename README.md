@@ -1,23 +1,27 @@
 # wiki-qa
 
-**从 Wiki Markdown 条目提取自含 Question–Answer：可选 LLM 生成层（OpenAI 兼容接口）+ 确定性门禁；`--no-llm` 保留确定性模板基线；生成左右对照 overview；不生成 thinking 字段。**
+**从 Wiki Markdown 条目提取稳定、自含 Question–Answer：LLM 生成层（OpenAI 兼容接口）+ 确定性门禁 + 默认 judge 复核；`--no-llm` 保留确定性模板基线；生成左右对照 overview；不生成 thinking 字段。**
 
 支持集合（同一套解析与抽取流程）：
 
 - Coastal Wiki（Definition 框 / 章节 / 术语表 / 多语言 en·nl·fr）
-- AMS Glossary of Meteorology（短词条，首段即定义）
+- AMS Glossary of Meteorology（短词条，首段即定义；公式丢失 `math_lost` 跳过）
 - COMET MetEd（课程元数据 / 摘要 / 教学目标 / 更新说明）
-- NOAA JetStream、NOAA Resource Collections（文章、问句章节标题、列表）
-- Scholarpedia（LaTeX `\(...\)` / `\[...\]`、Contents / References、仅作者邀请句的空条目）
-- 中文维基百科（中文语言识别与中文问题模板、中文噪声章节）
+- NOAA JetStream、NOAA Resource Collections（文章、问句章节标题、列表；推荐卡片/课程提示清洗）
+- 中文维基百科（中文语言识别与中文问题模板、中文图注清洗、中文噪声章节）
+- Scholarpedia：**已从任务列表排除，暂不处理**（`regress-collections.js` 的 `EXCLUDED_COLLECTIONS`）
+- `Encyclopedia of Atmospheric Sciences` / `Encyclopedia of Ocean Sciences`：当前目录为空（0 文件），无数据可处理
 
 核心约定：
 
-- **一段话一个 QA**（列表导语与列表项合并为一个段落块；长段落超长时才拆 `part i/n`）
-- **LLM 生成（可选）**：对每个目标段落输出 `{answerable, question, answer, evidence_quotes, reason}`；生成后执行确定性门禁（evidence 逐字校验、问题自含、答案无引用/悬空指代/完整句、问题答案泄漏检查）；门禁不通过可带反馈重试一次
+- **每段最多 3 个原子 QA**（主命题优先；列表导语与列表项合并为一个段落块；长段落按句群切分 `chunk_index/chunk_count`；只有单段超 `maxAnswerChars` 才拆 `part i/n`）
+- **知识稳定性**：只导出定义/机制/关系/定量/分类/监管等稳定知识；机构作主语、新闻/报告、绑定年份事件、相对时间、成员名单、学习目标、同义反复由确定性门禁 + 提示词 + judge（`timeless` / `non_trivial`）多层拦截；无法判定的规则冲突写入 manifest `review_needed`
+- **LLM 生成**：每段输出 `items`（1–3 条）`{question, answer, evidence_quotes, knowledge_type, time_sensitivity, subject}`；`time_sensitivity` 必须为 `stable`；答案必须以明确主体开头（拒绝 `It/This/它` 开头）
+- **确定性门禁**：evidence 逐字校验、问题自含、答案无引用/悬空指代/完整句/显式主语/同义反复、稳定性、问题答案泄漏检查；不通过可带反馈重试一次；judge 默认开启且使用与生成不同的模型（`deepseek-chat`）
+- **领域过滤与清洗**：条目级 0–3 领域相关性打分（海洋/海岸=3、气象/气候=2、边缘=1、无关=0），默认 `minDomainScore=2`；站点级清洗（NOAA 卡片/课程提示、中文图注、公式定界符、缺失空格、`math_lost`）
 - **确定性基线**：`--no-llm` 或未配置模型时使用模板 + 分类器 + 同一套格式/泄漏检查
-- **可追溯**：`source.block_id`、`source.paragraph_index`、`evidence_quotes`、`generator`、`model_id`、`revid`、URL 等
-- **overview**：左右同色对照 + 有序编号保留 + **被拒/跳过段落及原因**；支持单文件聚合 `overview.md`
+- **可追溯**：`source.block_id`、`source.paragraph_index`、`chunk_index`、`evidence_quotes`、`generator`、`model_id`、`knowledge_type`、`time_sensitivity`、`revid`、URL 等
+- **overview**：左右同色对照 + 有序编号保留 + 标签/领域/别名 + **被拒/跳过段落及原因** + `review_needed`；支持单文件聚合 `overview.md`
 - 零第三方依赖；不需要 `npm install`；不生成 `thinking` / `thinkingPlan` / `reasoning` 字段
 
 ## 启动与测试
@@ -32,10 +36,15 @@ npm run extract -- --input "/Users/xsc/d/wiki/costal wiki" --limit 10 --overwrit
 npm run extract -- --input "/Users/xsc/d/wiki/costal wiki" --files "ACCOBAMS.md,A review of biodiversity-ecosystem function research.md" --no-llm
 npm run extract -- --input "/Users/xsc/d/wiki/中文维基百科" --limit 2 --overwrite
 
-# 跨集合回归：每个集合 2 条 → try/wiki/<集合>/qa + 单文件 try/wiki/overview.md
+# 跨集合回归：每个非空集合 5 条（自动排除 Scholarpedia 与空集合）→ try/wiki/<集合>/qa + 单文件 try/wiki/overview.md
 npm run regress:collections
 node scripts/regress-collections.js --no-llm --concurrency 4
-node scripts/regress-collections.js --verify          # 额外用 judge 模型复核
+node scripts/regress-collections.js --concurrency 8             # 默认 verify=true（judge 复核）
+node scripts/regress-collections.js --no-verify --min-domain 0
+
+# 金标集（约 100 条，含人工标注字段）
+npm run gold
+node scripts/sample-gold-set.js --score
 
 npm run regress -- --input "/Users/xsc/d/wiki/costal wiki" --limit 10   # 检查现有前 10 条输出
 npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只重建 overview*.md
@@ -48,7 +57,7 @@ npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只�
 ```json
 {
   "settings": {
-    "llm": { "enabled": true, "concurrency": 4, "verify": false, "fallbackToRules": true },
+    "llm": { "enabled": true, "concurrency": 4, "verify": true, "fallbackToRules": true, "maxItemsPerParagraph": 3 },
     "models": {
       "primary": {
         "provider": "deepseek",
@@ -60,7 +69,7 @@ npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只�
         "maxTokens": 8192,
         "reasoningId": ""
       },
-      "judge": { "endpoint": "https://api.deepseek.com/v1", "apiKey": "", "modelId": "deepseek-flash", "temperature": 0.1, "maxTokens": 4096 }
+      "judge": { "endpoint": "https://api.deepseek.com/v1", "apiKey": "本地填写", "modelId": "deepseek-chat", "temperature": 0.1, "maxTokens": 4096 }
     }
   }
 }
@@ -68,25 +77,28 @@ npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只�
 
 - 提示词唯一来源是项目根目录 **`prompts.md`**（分节标记 `<!-- prompt: wiki_qa_generate | language: en -->` 与 `wiki_qa_judge`；运行时读取，改完即生效）。占位符缺失会直接报错。
 - 参考来源：`chunks-q-factual` 的自含/防来源导航/防答案泄漏规则与基本定义问风格；`q-a-factual` 的 source/citation leakage 控制。
-- API Key 只保存在本地 `server/state.json`（被 `.gitignore` 忽略）或环境中的模型配置；**不会写入 manifest 或日志**。
-- CLI 默认读取 `state.json` 的模型配置（便于回归复现）；`--no-llm` 强制确定性基线。提取参数仍只使用代码默认值 + 显式参数。
-- Web UI 提供 LLM 开关、供应商/endpoint/API Key/模型/温度/max tokens/并发、judge 复核开关与「测试模型」按钮。
+- API Key 只保存在本地 `server/state.json`（被 `.gitignore` 忽略）或环境中的模型配置；**不会写入 manifest 或日志**（回归脚本写出 manifest 前会检查并拒绝含 `apiKey/api_key` 字段）。
+- CLI 默认读取 `state.json` 的模型配置（便于回归复现）；`--no-llm` 强制确定性基线。提取参数支持 `--entry-concurrency`、`--min-domain`、`--max-paragraph`、`--deadline` 等。
+- Web UI 提供 LLM 开关、供应商/endpoint/API Key/模型/温度/max tokens/并发、judge 复核开关与「扫描模型」「测试模型」按钮。
+- **OpenCode Go 适配**：供应商 `opencode-go`，endpoint `https://opencode.ai/inference/go/openai/v1`（OpenAI 兼容）；只选择 DeepSeek 模型，默认 `deepseek-v4.1-flash`；「扫描模型」调用 `POST /api/models` 过滤 DeepSeek 并按发布日期选出最新版本；`server/llm.js` 自动附加 OpenCode 网关要求的 `x-opencode-session` 请求头；`reasoningId: "thinking:disabled"` 可关闭推理段以降低延迟。
+- **全量运行**：`npm run extract:all` / `node scripts/run-all-wikis.js`（遍历除 Scholarpedia 外的所有非空集合，默认续跑已有 QA 文件；`--overwrite` 强制重跑；`--concurrency` 单条目并发、`--entry-concurrency` 条目级并发）。
 
 ### LLM 生成流程与确定性门禁
 
 ```text
-页面标题 + 章节路径 + 同章节上下文（前文约 1400 字符 / 后文约 500 字符）+ 目标段落
-  → LLM JSON: {answerable, question, answer, evidence_quotes, reason}
-  → 门禁：
+标题 + 别名/全称 + 章节路径 + 同章节上下文（前文约 1400 字符 / 后文约 500 字符）+ 目标段落
+  → LLM JSON: {answerable, items:[{question, answer, evidence_quotes, knowledge_type, time_sensitivity, subject}], reason}
+  → 门禁（逐 item）：
       · answerable=false → 记录到「被拒/跳过段落及原因」，不产出 QA
-      · evidence_quotes 1–3 条，每条必须是目标段落或上下文的逐字连续子串，且至少一条来自目标段落
-      · 问题：来源独立、无文档/图表/章节导航、无悬空指代（preceding paragraph / following matters / 上述/上一段等）、无答案泄漏
-      · 答案：完整句（首字母/中文/数字开头，句末标点）、无作者-年份/DOI/URL（自动剥离）、无来源引用、
-              无悬空指代（the preceding paragraph / the following matters / described above / their…）、
-              问题-答案最长连续词重叠阈值（英文 7 词；中文 18 字）
-      · 可选 judge 复核（faithful / self_contained / answerable）
+      · knowledge_type 合法；time_sensitivity 必须为 stable（time_bound/volatile 拒收）
+      · evidence_quotes 必须是目标段落或上下文的逐字连续子串，且至少一条来自目标段落
+      · 问题：来源独立、无文档/图表/章节导航、无悬空指代、无答案泄漏
+      · 答案：完整句、显式主语开头（拒绝 It/This/它）、非同义反复、无作者-年份/DOI/URL（自动剥离）、无来源引用、
+              无悬空指代、问题-答案最长连续词重叠阈值（英文 7 词；中文 18 字）
+      · 稳定性：相对时间、年份个案、机构作主语、新闻/报告、教育/课程提示一律拒收
+      · judge 复核（默认开启，模型与生成不同）：faithful / self_contained / answerable / timeless / non_trivial
   → 不通过可带 rejection feedback 重试 1 次；LLM 调用错误时可按 fallbackToRules 回退规则模板
-  → 一段话一个 QA；去重、稳定 ID、写入 rows + manifest + overview
+  → 每段最多 3 条原子 QA；近似语义去重、稳定 ID、写入 rows + manifest + overview
 ```
 
 确定性基线（`--no-llm`）：Definition 框 → `What is <term>?`；导言/章节/术语表按段落生成；en/nl/fr/zh 模板；同样的格式/泄漏/引用清理检查（引用清理后再判，不整段丢弃）。
@@ -125,7 +137,7 @@ npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只�
 ```
 
 - 默认不覆盖已有 `<条目>-qa.jsonl`；`--overwrite` / UI 复选框才覆盖；覆盖时 0 QA 条目会删除陈旧文件。
-- `manifest.json` 每条目含 `qa_file / qa_count / language / skip_reasons / qa_kinds / generator / rejected_count / rejected_paragraphs / llm`；不包含 API Key。
+- `manifest.json` 总览含 `rejection_reason_counts`、`domain_counts`、`knowledge_type_counts`、`time_sensitivity_counts`；每条目含 `qa_file / qa_count / language / skip_reasons / qa_kinds / domain / aliases / generator / rejected_count / rejection_reasons / qa_labels / review_needed / rejected_paragraphs / llm`；不包含 API Key。
 - `overview.md` 普通模式为索引；`singleFile: true`（跨集合回归聚合）时同一文件内直接给出全部条目的左右对照，不拆部。
 
 ## QA 行格式
@@ -156,8 +168,13 @@ npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只�
     "parts": null,
     "block_id": "section:30",
     "paragraph_index": 0,
+    "chunk_index": null,
+    "chunk_count": null,
     "generator": "llm",
     "model_id": "deepseek-flash",
+    "knowledge_type": "regulation",
+    "time_sensitivity": "stable",
+    "subject": "ACCOBAMS",
     "evidence_quotes": ["..."]
   },
   "formatCheck": { "ok": true, "hits": [] },
@@ -170,7 +187,8 @@ npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只�
 ```
 
 - `source.generator`：`llm` / `rules` / `rules-fallback`；`source.model_id` 记录模型（不含 Key）。
-- `source.block_id` + `source.paragraph_index` 定位 overview 左栏源块中的段落（LLM 改写后的答案不再依赖文本匹配着色；旧行无该字段时回退文本匹配）。
+- `source.knowledge_type` / `source.time_sensitivity` 由 LLM 输出并经门禁校验；确定性基线行为空字符串。
+- `source.block_id` + `source.paragraph_index`（+ `chunk_index/chunk_count`）定位 overview 左栏源块中的段落（LLM 改写后的答案不再依赖文本匹配着色；旧行无该字段时回退文本匹配）。
 - `label / source_field`：`definition`、`lead`、`section`、`term`、`introduction`。
 - LLM 行额外带 `residueCheck` / `sentenceCheck` / `evidenceCheck`。
 - 无 `thinking` / `thinkingPlan` / `reasoning` 字段；`track` 固定 `wiki`。
@@ -178,8 +196,9 @@ npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只�
 ## Overview 审阅总览
 
 - **左栏**：清理后的完整有用信息 = Definition 定义框 + 导言 + 正文章节（含未生成 QA 的段落）；References / See also / Related articles / 作者/评审框 / 图注 / 公式表 / COMET 元数据与教学目标等噪声不进入。
-- **右栏**：生成的 QA 卡片；每个源**段落**与对应 QA 使用同一种 8 色循环高亮 + `box-shadow`；左右同色即对应；同一段拆出的 part 共用颜色。
-- **被拒段落**：每个条目下方可展开 `<details>被拒 / 跳过段落及原因（N）</details>`，列出 reason、section/block_id/paragraph_index 与文本片段（格式/引用/泄漏/证据/LLM not-answerable/错误等）。
+- **右栏**：生成的 QA 卡片（标注 `label · knowledge_type · time_sensitivity`）；每个源**段落**与对应 QA 使用同一种 8 色循环高亮 + `box-shadow`；左右同色即对应；同一段拆出的 part 共用颜色。
+- **条目元信息**：语言、源文件、页面、revid、领域相关性（`score/3 level`）、别名/全称、生成方式、QA 数。
+- **被拒段落 / 人工判定**：每个条目下方可展开 `<details>被拒 / 跳过段落及原因（N）</details>` 与 `<details>需人工判定 / 规则冲突（N）</details>`（`review_needed`），列出 reason、section/block_id/paragraph_index 与文本片段。
 - **列表**：列表导语（以 `:` 结尾）与紧随的列表/条款合并为一个段落块；有序列表保留原始编号（`<li value="3">` / `start`），不再全部显示成 `1.`。
 - **容量**：普通模式每部最多 10 个条目、源+QA 约 ≤50K 字符（含拒绝列表），超过自动拆部；单文件聚合模式不自动拆部（按需求保留全部）。
 - 多级章节、列表、粗体/斜体、行内 `$...$` 做轻量 HTML 渲染；不加载外部字体/JS/KaTeX。
@@ -187,19 +206,21 @@ npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只�
 ## 解析与清洗规则（新 wiki 适配）
 
 - **语言**：en / nl / fr / zh 检测（CJK 比例）；中文问题使用中文模板（`什么是…？` / `…有什么重要意义？` 等）；阈值对中文按字符缩放（`minLeadChars` 等 ×0.5）。
-- **AMS 短词条**：无定义框且无实质章节时，首段作为定义（不低于 30 字符且含句末标点），不再因 `minLeadChars=200` 整段丢失；`_See_ ...` / `_compare_ ...` 交叉引用行排除；blockquote `>` 标记剥离。
+- **AMS 短词条**：无定义框且无实质章节时，首段作为定义（不低于 30 字符且含句末标点），不再因 `minLeadChars=200` 整段丢失；`_See_ ...` / `_compare_ ...` 交叉引用行排除；blockquote `>` 标记剥离；公式定界符统一；公式丢失段落（如 `absolute angular momentum`）跳过并记录 `math_lost`。
 - **COMET MetEd**：`来源 / 模块 ID / 主题 / 类型 / 语言 / 发布时间 / 时长 / 关键词 / 原站路径 / 全文状态` 元数据行及跨空行的关键词续行跳过；`教学目标 / 更新说明 / 访问方式` 章节视为噪声跳过；摘要段保留（LLM 提示词要求从课程摘要中提取科学知识）。
-- **Scholarpedia**：`\(...\)` / `\[...\]` 与 `\\(...\\)` / `\\[...\\]` 归一化为 `$...$` / `$$...$$`；Contents / References / Further reading / External links / See also 跳过；仅作者邀请句的空条目 → 0 QA。
-- **中文维基**：`参考文献 / 参见 / 另見 / 外部連結 / 分类 / 目录` 等噪声章节跳过；`*[查]: …` 等模板导航行跳过；表格残留、图片说明短行由长度/LLM answerable 判定过滤。
-- **列表与段落**：连续列表行保持在一个段落块内（保留单换行）；以 `:` 结尾的导语与下一列表/条款块合并；避免把 `following matters:` 与 `a)…f)` 拆成两个 QA。
-- **清洗**：表格/作者框/图注/公式表/占位块/`[math]`→`$...$`/脚注标记/URL/markdown 链接/粗体斜体/图表章节编号/作者-年份引用/DOI；答案中的引用会被清理而非整段拒绝（剩余 source-reference 仍拒绝）。
+- **Scholarpedia**：已从任务列表排除，暂不处理（保留 `\(...\)` / `\[...\]` 归一化与领域打分过滤能力）。
+- **NOAA（JetStream / Resource Collections）**：推荐卡片/teaser 段、`Learning Lesson:`、`Take it to the MAX!`、Education Connection、图片说明/credit 不进入 QA。
+- **中文维基**：`参考文献 / 参见 / 另見 / 外部連結 / 分类 / 目录` 等噪声章节跳过；`*[查]: …` 等模板导航行跳过；中文图注/图片说明（`在这张…`、`如图…`、`自水面下观察…` 等）不进入标题/正文；表格残留过滤。
+- **列表与段落**：连续列表行保持在一个段落块内（保留单换行）；以 `:` 结尾的导语与下一列表/条款块合并；避免把 `following matters:` 与 `a)…f)` 拆成两个 QA；超长段落按句群切分（`chunk_index/chunk_count`）。
+- **清洗**：表格/作者框/图注/公式表/占位块/`[math]`→`$...$`/脚注标记/URL/markdown 链接/粗体斜体/图表章节编号/作者-年份引用/DOI；修复句号后缺失空格（`skin.The`→`skin. The`）；公式定界符统一为 `$...$` / `$$...$$`；答案中的引用会被清理而非整段拒绝（剩余 source-reference 仍拒绝）。
 
 ## 规则检查
 
 - `formatCheck`（问题）：来源独立性、无 `according to the passage/text` / `in this chapter` / `Figure 1` / `Section 3` / 中文「文中/本段/本章」等。
 - `answerFormatCheck`（答案）：来源引用、作者-年份、编号引用、DOI/URL；答案先经 `sanitizeAnswer` 清理可识别引用，再判断剩余来源叙事。
-- `leakageCheck`：问题与答案的最长连续词重叠（移除标题/术语/章节名等允许词后）；英文阈值 7 词，中文 18 字（CJK 按字计 token）。
-- 新增 LLM 门禁：`checkResidue`（preceding/following paragraph、described above、上述/上一段/以下事项等悬空指代）、`sentenceComplete`（首字母/中文/数字起始 + 句末标点）、`evidenceCheck`（逐字子串校验）。
+- `leakageCheck`：问题与答案的最长连续词重叠（移除标题/别名/术语/章节名等允许词后）；英文阈值 7 词，中文 18 字（CJK 按字计 token）。
+- 新增 LLM 门禁：`checkResidue`（preceding/following paragraph、described above、上述/上一段/以下事项等悬空指代）、`sentenceComplete`（首字母/中文/数字起始 + 句末标点）、`explicitSubject`（禁止 It/This/它 开头）、`checkStability`（相对时间/年份个案/机构作主语/新闻/课程提示）、`isTautological`、`evidenceCheck`（逐字子串校验）、judge `timeless` / `non_trivial`。
+- 领域过滤：`server/domain.js` 条目级 0–3 打分，默认 `minDomainScore=2`（3 海洋/海岸、2 气象/气候、1 边缘、0 无关）；写回 manifest 与 overview。
 - 详见 `docs/qa-rules.md` 与 `docs/llm-generation.md`。
 
 ## 选项默认值
@@ -217,11 +238,14 @@ npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只�
   minSectionChars: 80,          // 中文实际生效 40
   minTermChars: 30,             // 中文实际生效 20
   maxAnswerChars: 3000,
-  maxQaPerArticle: 0
+  maxQaPerArticle: 0,
+  maxParagraphChars: 1000,      // 超长段落按句群切分
+  minDomainScore: 2,            // 0=不过滤；2=气象/气候及以上；3=海洋/海岸
+  deadline: ""                  // 可选 YYYY-MM-DD；修订早于此日期视为过时来源
 }
 ```
 
-LLM 顶层设置：`llm.enabled / concurrency / verify / fallbackToRules`、`models.primary / models.judge`。
+LLM 顶层设置：`llm.enabled / concurrency / verify / fallbackToRules / maxItemsPerParagraph`、`models.primary / models.judge`（默认 judge 为 `deepseek-chat`，verify 默认 true）。
 
 ## 跨集合回归（`try/wiki/overview.md`）
 
@@ -260,7 +284,7 @@ LLM 顶层设置：`llm.enabled / concurrency / verify / fallbackToRules`、`mod
 
 ## 测试
 
-`npm test`：**110 passed, 0 failed, 0 skipped**（离线，不联网；含合成新 wiki 结构适配、列表合并、中文、overview 单文件、LLM mock 门禁+重试、真实 Coastal Wiki 前 10 条确定性基线）。
+`npm test`：**137 passed, 0 failed, 0 skipped**（离线，不联网；含合成新 wiki 结构适配、列表合并、中文、清洗新规则、稳定性/显式主语/领域打分/长段切分/近似去重、别名全称、overview 单文件、LLM mock 多原子 items + judge timeless 拒收、真实 Coastal Wiki 前 10 条确定性基线）。
 
 ## 项目结构
 
@@ -273,21 +297,23 @@ wiki-qa/
 │   ├── wiki.js         # 解析、清洗、prepareArticle/segments、确定性基线、ID/来源
 │   ├── questions.js    # 主题分类 + 自含问题模板（en/nl/fr/zh）
 │   ├── paragraphs.js   # 段落切分 / 列表合并 / 过渡段过滤
-│   ├── format.js       # 格式、引用清理、泄漏、悬空指代、完整句检查
+│   ├── format.js       # 格式、引用清理、泄漏、悬空指代、完整句、显式主语、稳定性检查
+│   ├── domain.js       # 条目级领域相关性 0–3 打分
 │   ├── llm.js          # OpenAI 兼容客户端（fetch，零依赖）
 │   ├── prompts.js      # prompts.md 加载与 JSON 容错提取
-│   ├── llm-qa.js       # LLM 生成 + 门禁 + 反馈重试 + 可选 judge
+│   ├── llm-qa.js       # LLM 生成（多原子 items）+ 门禁 + 反馈重试 + judge
 │   ├── pipeline.js     # 输入定位、manifest/qa-all/overview、文件选择、异步任务
-│   ├── overview.js     # 左右对照 overview、拒绝段落、单文件聚合
+│   ├── overview.js     # 左右对照 overview、标签/领域/拒绝段落/review_needed、单文件聚合
 │   └── state.js        # 设置/模型配置/LLM 解析与脱敏
 ├── scripts/
-│   ├── run-wiki-qa.js      # CLI（--llm/--no-llm/--files/--verify）
-│   ├── regress-collections.js # 跨集合 2 条回归 + 单文件 overview
+│   ├── run-wiki-qa.js      # CLI（--llm/--no-llm/--files/--verify/--min-domain/--max-paragraph/--deadline）
+│   ├── regress-collections.js # 跨集合 5 条回归（排除 Scholarpedia）+ 拒绝原因分布 + 单文件 overview
+│   ├── sample-gold-set.js  # 约 100 条金标抽样 + 人工标注字段 + --score 统计
 │   ├── export-overview.js  # 只重建 overview*.md
 │   ├── regress-first10.js  # 对现有前 10 条输出做规则验收
 │   └── selftest.js         # 离线自测
 ├── web/                # Web UI（LLM 设置、测试模型、预览被拒段落）
-└── docs/
+└── docs/               # llm-generation / qa-rules / regression-collections / gold-set / …
 ```
 
 ## 已知限制

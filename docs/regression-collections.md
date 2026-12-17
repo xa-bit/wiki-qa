@@ -1,31 +1,40 @@
-# 跨集合回归记录（Round 2 · LLM 生成层）
+# 跨集合回归记录（Round 3 · 稳定性/领域清洗 + 5 条/集合回归）
 
 - 时间：2026-12-17
-- 模型：DeepSeek Flash（`deepseek-flash`，OpenAI 兼容 endpoint，本地 `server/state.json` 配置）
-- 命令：`node scripts/regress-collections.js --concurrency 4`
-- 抽样：每个非空集合 2 条（`scripts/regress-collections.js` 默认表；空集合自动跳过）
-- 聚合总览：`/Users/xsc/d/try/wiki/overview.md`（单文件，14 条目 / 93 QA，约 158 KB）
-- 回归元数据：`/Users/xsc/d/try/wiki/regression-manifest.json`
+- 模型：DeepSeek Flash（`deepseek-flash`，本地 `server/state.json` 配置；judge 默认 `deepseek-chat`，随后切换到 OpenCode Go `deepseek-v4.1-flash`）
+- 抽样：`scripts/regress-collections.js` 默认每集合 5 条（可 `--select "集合=文件1|文件2"` 覆盖）；**Scholarpedia 已从任务列表显式排除**（`EXCLUDED_COLLECTIONS`），空集合自动跳过
+- 归档结果：`/Users/xsc/d/try/wiki/<集合>/qa-sample-5entries/`（本轮 30 条目 / 267 QA；每集合还含 `manifest.json`、`qa-all.jsonl`、`overview*.md`）
+- 回归记录：`/Users/xsc/d/try/wiki/regression-manifest.json`（旧一轮 14 条目记录）；新一轮全量执行记录见 `all-wikis-manifest.json`
 
-## 统计
+## 统计（5 条/集合抽样，30 条目 / 267 QA）
 
-| 集合 | 条目 | QA | 被拒/跳过 | 备注 |
-|---|---|---:|---:|---|
-| AMS Glossary of Meteorology | mixing-potential；absolute-angular-momentum | 3 | 0 | 短词条首段定义、blockquote 清理生效 |
-| COMET MetEd | 00111 - Gap Winds；00772 - Coastal Climate Change | 2 | 0 | 元数据/教学目标过滤，摘要可生成科学 QA |
-| NOAA JetStream | Lightning；The Hydrologic Cycle | 16 | 4 | 图注/课程标题被 LLM 判 not answerable |
-| NOAA Resource Collections | Ocean currents；Carbon cycle | 17 | 6 | 3 图注/标题 not answerable；1 leakage；1 invalid JSON（重试后仍失败）；1 图注 |
-| Scholarpedia | Autoresonance in nonlinear systems；Backward differentiation formulas | 22 | 7 | 公式片段/表头/连接句 not answerable；1 leakage |
-| costal wiki | A review of biodiversity-ecosystem function research；ACCOBAMS | 18 | 0 | 列表导语+条款合并；指代已消解（ACCOBAMS 6/6） |
-| 中文维基百科 | 自由表面；副熱帶高氣壓帶 | 15 | 2 | 2 条图像说明 not answerable；中文问题/答案正常 |
-| Encyclopedia of Atmospheric Sciences | 空集合 | — | — | 0 markdown |
-| Encyclopedia of Ocean Sciences | 空集合 | — | — | 0 markdown |
-| **合计** | **14 条** | **93** | **19** | |
+| 集合 | 条目 | QA | 生成 | 拒绝原因 | 领域分布 | 标签（knowledge_type） |
+|---|---|---:|---|---|---|---|
+| AMS Glossary of Meteorology | 5 | 13 | llm 5/5 | `math_lost` 1 | 2:5 | definition 7, relation 3, classification 1, mechanism 2 |
+| COMET MetEd | 5 | 5 | llm 5/5 | `llm_not_answerable` 2 | 3:5 | relation 2, mechanism 3 |
+| NOAA JetStream | 5 | 73 | llm 5/5 | `llm_not_answerable` 2, `gate_other` 1 | 2:2, 3:3 | relation 19, definition 13, quantitative 13, classification 6, mechanism 20, other 2 |
+| NOAA Resource Collections | 5 | 58 | llm 5/5 | `llm_not_answerable` 7, `gate_other` 2 | 3:5 | mechanism 14, relation 26, definition 5, quantitative 6, classification 4, history 1, other 2 |
+| costal wiki | 5 | 37 | llm 5/5 | 无 | 3:3, 2:2 | relation 18, history 2, mechanism 2, other 1, definition 6, regulation 8 |
+| 中文维基百科 | 5 | 81 | llm 5/5 | `llm_not_answerable` 3, `judge_trivial` 2, `math_lost` 1 | 3:4, 2:1 | definition 12, mechanism 17, relation 38, classification 8, other 1, quantitative 4, history 1 |
+| **合计** | **30** | **267** | **llm 30/30** | — | 3:20, 2:10 | 全部 `time_sensitivity=stable` |
 
-## 校验
+- 267/267 行 `source.generator=llm`、`source.model_id` 非空、`source.knowledge_type/time_sensitivity` 非空；ID 与问题全部唯一。
+- 267 条 QA 均带 `evidence_quotes`、`block_id`、`paragraph_index`、`chunk_index/chunk_count`。
+- 上表拒绝原因由 `manifest.json` 的 `rejection_reason_counts` 归一化统计；`regress-collections.js` 的 `CANONICAL_REASONS` 亦固定列出 `time_sensitivity`、`stability_*`、`judge_timeless`、`judge_trivial` 等类别（本轮为 0 也显式输出）。
+- 首轮 10 条确定性基线归档：`/Users/xsc/d/try/wiki/costal wiki/qa-round1-rules/`。
 
-- 93/93 行 `source.generator = "llm"`，带 `source.model_id`、`source.paragraph_index`、`evidence_quotes`。
-- 93/93 通过 `formatCheck` / `answerFormatCheck` / `leakageCheck`；93 个唯一 ID 与唯一问题。
-- 各集合输出目录：`/Users/xsc/d/try/wiki/<集合>/qa/`（各自含 qa-all.jsonl、manifest.json、overview.md + overview1.md）。
-- 首轮确定性基线归档：`/Users/xsc/d/try/wiki/costal wiki/qa-round1-rules/`。
-- 回归过程中所有 manifest/JSONL 均未包含 API Key；`thinking` 字段不存在。
+## 验收点核对
+
+- Ocean currents / Carbon cycle 无机构/新闻/教育类 QA（仅保留稳定机制、定义、关系、定量）；Hydrologic Cycle 新增 transpiration 定义（多原子 QA）。
+- ACCOBAMS `What is ACCOBAMS?` 答案以缩写 + 协定全称开头（`applyDefinitionAlias` 确定性保证 + 提示词要求）。
+- 中文维基百科 `副熱帶高氣壓帶` 新增沙漠成因与气候类型 QA；无 2013 年份个案/1995 以来/相对时间 QA。
+- AMS `absolute angular momentum` 因公式丢失整段跳过并记录 `math_lost`（0 QA）。
+- Scholarpedia 不在任务列表、不处理、不进入聚合 overview。
+- `Encyclopedia of Atmospheric Sciences` 与 `Encyclopedia of Ocean Sciences` 仍为空目录（0 文件），无数据可处理，自动跳过。
+
+## 全量执行（in progress / 详见 all-wikis-manifest.json）
+
+- 命令：`node scripts/run-all-wikis.js --parallel --concurrency 4 --entry-concurrency 8`
+- 输出：`/Users/xsc/d/try/wiki/<集合>/qa/`（6 个非空集合全量条目）；运行记录：`/Users/xsc/d/try/wiki/all-wikis-manifest.json`
+- 模型：OpenCode Go `deepseek-v4.1-flash`（`reasoningId: "thinking:disabled"` 降低延迟）；judge 同模型、`maxItemsPerParagraph=3`、`minDomainScore=2`。
+- 全量运行采用：429/5xx 指数退避 + `Retry-After` 重试、条目级续跑（已有非空 `*-qa.jsonl` 默认跳过不重复调用 LLM）。

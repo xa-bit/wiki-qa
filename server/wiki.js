@@ -19,8 +19,9 @@
 
 const crypto = require("crypto");
 const questions = require("./questions");
-const { formatQuestion, formatAnswer, leakage, sanitizeAnswer } = require("./format");
+const { formatQuestion, formatAnswer, leakage, sanitizeAnswer, checkStability, explicitSubject } = require("./format");
 const { splitParagraphs, shouldKeepParagraph } = require("./paragraphs");
+const { scoreDomain } = require("./domain");
 
 const MIN_DEF = 10;
 const MIN_LEAD = 200;
@@ -258,6 +259,8 @@ function parseSourceHeader(text, manifestEntry, sourceFile) {
   if (revMatch) revid = Number(revMatch[1]);
   const capMatch = comment.match(/(?:抓取|retrievedAt|retrieved|采集时间|採集時間)\s*[:：]?\s*([^·]+)/i);
   if (capMatch) captured = capMatch[1].trim();
+  const updatedMatch = comment.match(/(?:修订时间|修訂時間|revisionTimestamp|updated)\s*[:：]?\s*([^·]+)/i);
+  const updated = updatedMatch ? updatedMatch[1].trim() : "";
   if (manifestEntry) {
     if (!url && manifestEntry.url) url = manifestEntry.url;
     if (revid == null && manifestEntry.revid != null) revid = manifestEntry.revid;
@@ -278,6 +281,7 @@ function parseSourceHeader(text, manifestEntry, sourceFile) {
     url,
     revid,
     captured,
+    updated,
     site,
     markdown_file: sourceFile || (manifestEntry && ((manifestEntry.files && manifestEntry.files.markdown) || manifestEntry.markdown)) || "",
   };
@@ -555,6 +559,219 @@ function stripDashBlocks(lines) {
   return out;
 }
 
+/** 判断是否公式/表格碎片行（非散文，不应进入段落） */
+function isFormulaFragment(t) {
+  const s = String(t || "").trim();
+  if (!s) return false;
+  if (s.length > 140) return false;
+  if (/[。.!?！？]\s*$/.test(s)) return false;
+  if (/[=≈→←∑∫∂√]/.test(s) && (/\b(?:alpha|beta|gamma|delta|rho|nu|tau|phi|psi|omega)\b/i.test(s) || /[A-Za-zΑ-ω]\s*=/.test(s) || /[−\-+]?[A-Za-z0-9]+\s*[=→]/.test(s))) return true;
+  if (/^(?:[A-Za-zΑ-ω]\s*[=→]|.*\b(?:frac|partial|sqrt|sum|int)\b|.*[∂∇])/.test(s) && !/\s{3,}/.test(s)) return true;
+  if (/\|\s*.*\s*\|/.test(s) && /\s\|\s/.test(s) && !/[。.!?！？]$/.test(s) && s.length <= 100) return true;
+  return false;
+}
+
+/** 中文图注/图片说明行 */
+function isCaptionLine(t, site) {
+  const s = String(t || "").trim();
+  if (!s) return false;
+  const hasCjk = /[\u3400-\u9fff]/.test(s);
+  if (hasCjk && s.length <= 220) {
+    if (/(?:图|圖|图表|圖表|示意图|示意圖|卫星图|衛星圖|卫星图像|衛星圖像|水汽|照片|动画|動畫|影像|插图|插圖|图片|圖片|示意图|分布图|分布圖)/.test(s) && !/[？?]$/.test(s)) {
+      // Avoid dropping real prose that merely mentions a figure inline with a full sentence about the topic.
+      if (/^(?:在这张|在這張|上[图圖]|如[图圖]|图\s*\d|圖\s*\d|左[图圖]|右[图圖]|北半球|南半球|地球|卫星|衛星|自|从|從)/.test(s) || s.length <= 120 || /(?:的|是|为|為)?(?:图表|圖表|示意图|示意圖|照片|动画|動畫|影像|插图|插圖|卫星图像|衛星圖像)\s*$/.test(s)) {
+        return true;
+      }
+      if (/(?:上空|左上|右上|中间|中間|左侧|左側|右侧|右側|显示|顯示|表示|拍摄|拍攝|观察|觀察|拍摄于|源|来源)/.test(s) && s.length <= 160) return true;
+    }
+    if (/^(?:自|从|從).{0,30}(?:观察|觀察|拍摄|拍攝|看去|看)/.test(s)) return true;
+  }
+  if (!hasCjk) {
+    if (/^(?:Figure|Fig\.?|Photo|Image|Caption|Diagram|Map|Chart)\b\s*\d*/i.test(s)) return true;
+    if (/\b(?:infographic|photo credit|image credit|download image)\b/i.test(s) && s.length <= 120) return true;
+  }
+  return false;
+}
+
+/** 卡片/标题式单独行：短、无句末标点、非列表/公式/冒号导语 */
+function isStandaloneTitleLine(t, lines) {
+  const s = String(t || "").trim();
+  if (!s) return false;
+  if (/^(?:[-*+•]\s|\d+[.)]\s|[a-zA-Z][.)]\s)/.test(s)) return false;
+  if (/[:：]\s*$/.test(s)) return false;
+  if (/[.!?。！？]\s*$/.test(s)) return false;
+  if (isFormulaFragment(s)) return false;
+  if (isCaptionLine(s)) return true;
+  if (lines && lines.length > 1) return false;
+  const hasCjk = /[\u3400-\u9fff]/.test(s);
+  const limit = hasCjk ? 70 : 130;
+  if (s.length > limit) return false;
+  if (hasCjk) return !/[，,；;]/.test(s);
+  // Sentence-like single line (even without terminal punctuation), e.g. regulation clauses.
+  if (/\b(?:is|are|was|were|be|been|being|has|have|had|can|could|will|would|may|might|must|should|include|includes|included|require|requires|required|contain|contains|describe|describes|consist|consists|provide|provides|use|uses|used|allow|allows|refer|refers|mean|means|occur|occurs|form|forms|result|results)\b/i.test(s)) {
+    return false;
+  }
+  return s.split(/\s+/).length <= 10;
+}
+
+/** 段落级噪声（站点适配，如 NOAA Education 的新闻/实习/课程提示） */
+const SITE_NOISE_PARAGRAPH_RES = [
+  /^(?:Learning Lesson:|Take it to the MAX!|\*\*Learning Lesson:\*\*|\*\*Take it to the MAX!\*\*)/i,
+  /^(?:Download Image|Skip to main content|Follow us)\b/i,
+  /\boffsite link\b/i,
+];
+const NOAA_TEASER_RES = [
+  /^(?:NOAA|NOAA['’]s|NASA)\b/,
+  /^(?:This new tool|New research|A recent report|A NOAA-funded study|Global carbon emissions|In the 1970s,|Alison Novara|Equipped with a suite|Learn how|The team successfully|Thousands of amateur|Fries depend on|Hi! I['’]m|In 2004,|When oil or chemicals)/,
+  /^(?:Educators can use|Whether humans live|ENSO provides teachers|The resources in this collection|Take a bite of dinner|Ocean acidification is a problem that impacts the ocean ecosystem as well as commercial)/,
+  /\b(?:internship|Hollings scholar|EPP\/MSI Scholar|NOAA['’]s)\b/i,
+];
+
+function isTeaserParagraph(p, site) {
+  const t = String(p || "").trim();
+  if (!t) return false;
+  if (SITE_NOISE_PARAGRAPH_RES.some((re) => re.test(t))) return true;
+  if (/noaa\.gov/i.test(String(site || "")) && NOAA_TEASER_RES.some((re) => re.test(t))) return true;
+  if (/meted\.ucar\.edu/i.test(String(site || "")) && /^(?:This lesson|The module|Upon completion|After completing)/.test(t)) {
+    // Keep the summary sentence if it also states scientific content; only drop pure administrative lesson descriptions.
+    if (!/\b(?:are|is|were|was|controlled|occurs?|driven|causes?|forms?|result)\b/i.test(t.replace(/^This (?:lesson|module)[^.]*\./, ""))) return false;
+  }
+  return false;
+}
+
+/** Split over-long paragraphs at sentence boundaries; returns [{text, chunkIndex, chunkCount}] */
+function splitLongParagraph(text, maxChars = 1000) {
+  const t = String(text || "").trim();
+  const max = Math.max(300, Number(maxChars) || 1000);
+  if (t.length <= max) return [{ text: t, chunkIndex: 0, chunkCount: 1 }];
+  const sentences = t.match(/[^.!?。！？]+[.!?。！？]+[)"'”’\]】]*|[^.!?。！？]+$/g) || [t];
+  const chunks = [];
+  let buf = "";
+  for (const sRaw of sentences) {
+    const sentence = sRaw.trim();
+    if (!sentence) continue;
+    if (buf && buf.length + 1 + sentence.length > max) {
+      chunks.push(buf.trim());
+      buf = sentence;
+    } else {
+      buf = buf ? buf + " " + sentence : sentence;
+    }
+  }
+  if (buf.trim()) chunks.push(buf.trim());
+  const result = [];
+  for (const c of chunks) {
+    if (c.length <= max * 1.6) {
+      result.push(c);
+      continue;
+    }
+    // Very long sentence: split on punctuation/commas.
+    let rest = c;
+    while (rest.length > max) {
+      let cut = rest.lastIndexOf("; ", max);
+      if (cut < max * 0.5) cut = rest.lastIndexOf(", ", max);
+      if (cut < max * 0.5) cut = max;
+      result.push(rest.slice(0, cut + 1).trim());
+      rest = rest.slice(cut + 1).trim();
+    }
+    if (rest) result.push(rest);
+  }
+  return result.map((text, i) => ({ text, chunkIndex: i, chunkCount: result.length }));
+}
+
+/** 抽取条目标题别名/全称（用于 "What is X?" 与 ACCOBAMS 协定全称等稳定事实） */
+function extractAliases(title, doc, source) {
+  const t = String(title || "").trim();
+  const aliases = [];
+  const add = (x) => {
+    const v = String(x || "").replace(/\s+/g, " ").trim();
+    if (!v || v.length < 3 || v.length > 220) return;
+    if (v.toLowerCase() === t.toLowerCase()) return;
+    // Reject descriptive fragments such as "and the resulting thunder" captured from prose parentheses.
+    if (/^(?:and|or|but|which|that|who|where|when|while|because|if|as|with|from|to|of)\b/i.test(v)) return;
+    if (/^[a-z]/.test(v)) return;
+    if (!aliases.some((a) => a.toLowerCase() === v.toLowerCase())) aliases.push(v);
+  };
+  const allText = String(doc ? doc.lines.join("\n") : "");
+  // Explicit patterns: "**Term** (Full Name)" / "Term (Full Name)" / "Full Name (ACRONYM)"
+  const esc = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (t) {
+    const re1 = new RegExp(esc + "\\s*[（(]\\s*([^()（）]{4,160})\\s*[)）]", "i");
+    const m1 = allText.match(re1);
+    if (m1) {
+      const inner = m1[1].split(/[，,;；]/).map((x) => x.trim()).filter((x) => x.length >= 4 && /[A-Za-z\u3400-\u9fff]/.test(x));
+      inner.slice(0, 2).forEach(add);
+    }
+    const re2 = new RegExp("([A-Z][A-Za-z'’\\- ]{4,120})\\s*[（(]\\s*" + esc + "\\s*[)）]", "i");
+    const m2 = allText.match(re2);
+    if (m2) add(m2[1]);
+  }
+  // ACROBAMS-style: uppercase acronym title + long non-question heading as full name.
+  const isAcronym = /^[A-Z][A-Z0-9-]{2,11}$/.test(t);
+  if (isAcronym && doc && Array.isArray(doc.sections)) {
+    for (const sec of doc.sections) {
+      const h = String(sec.heading || "").trim();
+      if (h.length >= 22 && h.split(/\s+/).length >= 4 && !/[?？]/.test(h) && !isNoiseHeading(h)) {
+        add(h);
+        break;
+      }
+    }
+  }
+  // Reverse: long title with parenthesized acronym/alias in first heading or lead.
+  if (doc && Array.isArray(doc.sections)) {
+    for (const sec of doc.sections) {
+      const m = String(sec.heading || "").match(/^(.{8,160}?)\s*[（(]([^()（）]{2,60})[)）]\s*$/);
+      if (m) {
+        add(m[1]);
+        add(m[2]);
+      }
+    }
+  }
+  return aliases.slice(0, 4);
+}
+
+/**
+ * For acronym-titled articles with a known full name, ensure a definition question
+ * ("What is ACCOBAMS?") includes the full name in the answer.
+ */
+function applyDefinitionAlias(question, answer, title, aliases) {
+  const t = String(title || "").trim();
+  const a = String(answer || "");
+  if (!t || !a || !Array.isArray(aliases) || !aliases.length) return a;
+  if (!/^[A-Z][A-Z0-9-]{2,11}$/.test(t)) return a;
+  const full = aliases.find((x) => typeof x === "string" && x.length >= 15 && /\s+/.test(x) && /^[A-Z]/.test(x));
+  if (!full) return a;
+  if (a.toLowerCase().includes(full.toLowerCase())) return a;
+  const q = String(question || "").trim();
+  const escT = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const isDefQ =
+    new RegExp("^(?:what|who)\\s+(?:is|are|was|were)\\s+(?:the\\s+)?" + escT + "\\s*[?？]?$", "i").test(q) ||
+    new RegExp("^(?:什么是|什麼是|何谓|何謂)\\s*" + escT + "\\s*[?？]?$").test(q);
+  if (!isDefQ) return a;
+  const start = new RegExp("^(" + escT + ")\\b");
+  if (start.test(a)) return a.replace(start, `$1 (${full})`);
+  return a;
+}
+
+/** Detect paragraphs whose math formula is missing and leaving a broken sentence. */
+function looksLikeMathLost(text) {
+  const t = String(text || "").trim();
+  if (!t) return false;
+  // A complete math display already present: not lost.
+  if (/\$[^$\n]{1,200}\$/.test(t)) return false;
+  // Explicit math introduction with no closing sentence / no displayed result.
+  const intro = /\b(?:is\s+(?:equal\s+to|given\s+by|defined\s+as|expressed\s+as|approximated\s+by|written\s+as|described\s+by)|are\s+(?:given\s+by|defined\s+as|expressed\s+as|described\s+by)|can\s+be\s+(?:written|expressed|approximated)\s+(?:as|by)|as\s+follows\s*:)\s*$/i;
+  if (intro.test(t)) return true;
+  // Ends with a dangling connective/preposition and has no terminal sentence punctuation.
+  if (!/[.!?。！？]["'”’)\]]*\s*$/.test(t)) {
+    if (/(?:\b(?:by|as|from|with|of|to|is|are|equals?)\s*$|[:：]\s*$|[=≈→]\s*$)/i.test(t) && t.length >= 45) return true;
+    if (/其中|如下[：:]?$|等于$|表示为$|表示为[：:]$|近似为$/.test(t)) return true;
+  }
+  // Broken connective stem with no predicate: "where the coefficients ... are"
+  if (/^\s*(?:where|in\s+which|for\s+which|such\s+that)\b/i.test(t) && !/[.!?。！？]\s*$/.test(t)) return true;
+  if (/^\s*where\s+\$?/.test(t) && t.length < 300 && !/[.!?]\s*$/.test(t)) return true;
+  return false;
+}
+
 /**
  * 清洗一段 wiki 行（章节正文/导言）。
  * 去掉表格（定义框/作者框/公式框）、作者/reviewer 框、图注、链接区、HTML 块等。
@@ -613,9 +830,47 @@ function cleanWikiLines(lines, options = {}) {
     if (/^See\s+[A-Za-z][\w-]+(?:\s+balance)?\s*[,.]?$/i.test(cleaned)) continue;
     out.push(cleaned);
   }
-  // 合并空行，去掉首尾空白
-  const text = out.join("\n").replace(/\n{3,}/g, "\n\n").replace(/^\n+/, "").replace(/\n+$/, "");
-  return text;
+  // Block-level filtering: drop standalone title/caption lines, formula fragments,
+  // teaser paragraphs, and site-specific card noise; repair missing spaces after sentence punctuation.
+  const rawBlocks = [];
+  let curBlock = [];
+  for (const line of out) {
+    if (!line) {
+      if (curBlock.length) {
+        rawBlocks.push(curBlock);
+        curBlock = [];
+      }
+      continue;
+    }
+    curBlock.push(line);
+  }
+  if (curBlock.length) rawBlocks.push(curBlock);
+  const kept = [];
+  let skipNextTeaser = false;
+  for (const block of rawBlocks) {
+    if (block.length === 1) {
+      const line = block[0];
+      const joined = line.trim();
+      if (isFormulaFragment(joined)) continue;
+      if (isCaptionLine(joined, options.site)) continue;
+      if (isStandaloneTitleLine(joined, block)) {
+        skipNextTeaser = /noaa\.gov/i.test(String(options.site || ""));
+        continue;
+      }
+      if (/[?？]$/.test(joined) && joined.length <= 90) continue; // rhetorical caption / card prompt
+    }
+    const text = block.join(" \n").trim();
+    if (isTeaserParagraph(text, options.site)) continue;
+    if (skipNextTeaser) {
+      skipNextTeaser = false;
+      if (text.length <= 520) continue; // card teaser paragraph following a card title
+    }
+    const fixed = block
+      .map((l) => l.replace(/([a-z0-9])([.!?])(?=[A-Z][a-z])/g, "$1$2 ").replace(/([\u3400-\u9fff])([。！？])(?=[\u3400-\u9fff])/g, "$1$2"))
+      .join("\n");
+    kept.push(fixed);
+  }
+  return kept.join("\n\n").replace(/^\n+/, "").replace(/\n+$/, "");
 }
 
 function wordCount(s) {
@@ -854,6 +1109,9 @@ function prepareArticle(md, opts = {}) {
   const minLead = Number(o.minLeadChars) || MIN_LEAD;
   const minSection = Number(o.minSectionChars) || MIN_SECTION;
   const minTerm = Number(o.minTermChars) || MIN_TERM;
+  const maxParagraph = Math.max(300, Number(o.maxParagraphChars) || 1000);
+  const minDomain = Math.max(0, Number(o.minDomainScore) || 0);
+  const deadline = String(o.deadline || "").trim();
   const includeDefs = o.includeDefinitions !== false;
   const includeLead = o.includeLead !== false;
   const includeSections = o.includeSections !== false;
@@ -864,6 +1122,9 @@ function prepareArticle(md, opts = {}) {
   const title = doc.title || String(opts.fileStem || "wiki").replace(/\.md$/i, "");
   const language = detectLanguage(title + "\n" + String(md || "").slice(0, 8000));
   const source = parseSourceHeader(md, opts.manifestEntry, opts.relFile);
+  const domain = scoreDomain(title, String(md || ""));
+  const aliases = extractAliases(title, doc, source);
+  const baseOpts = { ...o, maxAnswerChars: Number(o.maxAnswerChars) || MAX_ANSWER };
   if (langFilter && langFilter !== "all" && language !== langFilter) {
     return {
       filtered: true,
@@ -872,10 +1133,50 @@ function prepareArticle(md, opts = {}) {
       questionLanguage: language,
       source,
       subject: title,
+      aliases,
+      domain,
       glossary: false,
       segments: [],
       stats: zeroStats(),
-      opts: { ...o, maxAnswerChars: Number(o.maxAnswerChars) || MAX_ANSWER },
+      skipReasons: ["language_filtered"],
+      rejectedParagraphs: [],
+      opts: baseOpts,
+    };
+  }
+  if (deadline && source.updated && String(source.updated).slice(0, 10) < deadline) {
+    return {
+      filtered: true,
+      title,
+      language,
+      questionLanguage: language,
+      source,
+      subject: title,
+      aliases,
+      domain,
+      glossary: false,
+      segments: [],
+      stats: zeroStats(),
+      skipReasons: ["stale_source:updated_" + String(source.updated).slice(0, 10)],
+      rejectedParagraphs: [],
+      opts: baseOpts,
+    };
+  }
+  if (minDomain > 0 && domain.score < minDomain) {
+    return {
+      filtered: true,
+      title,
+      language,
+      questionLanguage: language,
+      source,
+      subject: title,
+      aliases,
+      domain,
+      glossary: false,
+      segments: [],
+      stats: zeroStats(),
+      skipReasons: ["domain_filtered:score_" + domain.score + "_below_" + minDomain],
+      rejectedParagraphs: [],
+      opts: baseOpts,
     };
   }
   const qLang = questions.questionLanguageFor(language, o.questionLanguage);
@@ -888,10 +1189,15 @@ function prepareArticle(md, opts = {}) {
       : questions.normalizeTitleSubject(title);
   const stats = zeroStats();
   const segments = [];
+  const rejected = [];
 
   // 1) Definition boxes
   for (const d of defs) {
     if (!meaningful(d.text, minDef, 2)) continue;
+    if (looksLikeMathLost(d.text)) {
+      rejected.push({ section: "Definition", block_id: "definition:" + d.line, paragraph_index: 0, reason: "math_lost", text: d.text.slice(0, 260) });
+      continue;
+    }
     segments.push({
       kind: "definition",
       sourceField: "definition",
@@ -918,16 +1224,21 @@ function prepareArticle(md, opts = {}) {
 
   // 2) Lead — short glossary/encyclopedia entries (AMS etc.) keep the first
   //    substantive lead paragraph as a definition even when < minLeadChars.
-  const lead = includeLead ? stripLeadingShortBlocks(cleanWikiLines(doc.leadLines, o)) : "";
+  const lead = includeLead ? stripLeadingShortBlocks(cleanWikiLines(doc.leadLines, { ...o, site: source.site })) : "";
   const leadParas = splitParagraphs(lead);
   const substantiveSection = doc.sections.some(
-    (sec) => !isNoiseHeading(sec.heading) && cleanWikiLines(sec.bodyLines, o).trim().length > 0
+    (sec) => !isNoiseHeading(sec.heading) && cleanWikiLines(sec.bodyLines, { ...o, site: source.site }).trim().length > 0
   );
   const shortEntry = !allDefs.length && !substantiveSection;
   const leadMinNormal = effectiveMinChars(language, minLead);
   const leadMin = shortEntry ? Math.min(leadMinNormal, 60) : leadMinNormal;
   let keptLead = false;
   leadParas.forEach((p, idx) => {
+    if (looksLikeMathLost(p)) {
+      rejected.push({ section: "Lead", block_id: "lead", paragraph_index: idx, reason: "math_lost", text: p.slice(0, 260) });
+      stats.skippedParagraphs++;
+      return;
+    }
     const transition = questions.isTransitionParagraph(p);
     const category = questions.classifyParagraph(p, { kind: "lead", title, heading: "Lead", headingType: "generic", domain: "lead" });
     const shortDef = !keptLead && !allDefs.length && shortEntry && p.length >= 30 && !/[:：]\s*$/.test(p) && /[.!?。！？]/.test(p);
@@ -941,27 +1252,32 @@ function prepareArticle(md, opts = {}) {
     if (keep) keptLead = true;
     if (!keep && !llmCandidate) return;
     const nb = neighborContext(leadParas, idx);
-    segments.push({
-      kind: keep ? (shortDef ? "definition" : "lead") : "lead",
-      sourceField: "lead",
-      section: "Lead",
-      sectionLevel: null,
-      blockId: "lead",
-      paragraphIndex: idx,
-      subject,
-      term: subject,
-      text: p,
-      questionKind: shortDef ? "definition" : "lead",
-      category: shortDef ? "definition" : category,
-      heading: "Lead",
-      headingType: "generic",
-      headingTopic: "lead",
-      domain: "lead",
-      questionHeading: "",
-      contextBefore: nb.before,
-      contextAfter: nb.after,
-      keepDeterministic: keep,
-      llmCandidate,
+    const chunks = splitLongParagraph(p, maxParagraph);
+    chunks.forEach((ch) => {
+      segments.push({
+        kind: keep ? (shortDef ? "definition" : "lead") : "lead",
+        sourceField: "lead",
+        section: "Lead",
+        sectionLevel: null,
+        blockId: "lead",
+        paragraphIndex: idx,
+        chunkIndex: ch.chunkIndex,
+        chunkCount: ch.chunkCount,
+        subject,
+        term: subject,
+        text: ch.text,
+        questionKind: shortDef ? "definition" : "lead",
+        category: shortDef ? "definition" : category,
+        heading: "Lead",
+        headingType: "generic",
+        headingTopic: "lead",
+        domain: "lead",
+        questionHeading: "",
+        contextBefore: nb.before,
+        contextAfter: nb.after,
+        keepDeterministic: keep,
+        llmCandidate,
+      });
     });
   });
 
@@ -978,7 +1294,7 @@ function prepareArticle(md, opts = {}) {
         stats.skippedSections++;
         continue;
       }
-      const body = cleanWikiLines(sec.bodyLines, o);
+      const body = cleanWikiLines(sec.bodyLines, { ...o, site: source.site });
       if (!body) {
         stats.skippedSections++;
         continue;
@@ -989,6 +1305,11 @@ function prepareArticle(md, opts = {}) {
       const paras = splitParagraphs(body);
       let sectionKept = false;
       paras.forEach((p, idx) => {
+        if (looksLikeMathLost(p)) {
+          rejected.push({ section: pathText || sec.heading, block_id: "section:" + sec.start, paragraph_index: idx, reason: "math_lost", text: p.slice(0, 260) });
+          stats.skippedParagraphs++;
+          return;
+        }
         let questionKind = "section";
         let label = "section";
         let category = "general";
@@ -1049,27 +1370,32 @@ function prepareArticle(md, opts = {}) {
         if (!keep && !llmCandidate) return;
         if (keep) sectionKept = true;
         const nb = neighborContext(paras, idx);
-        segments.push({
-          kind: keep ? label : "section",
-          sourceField: isTerm ? "term" : "section",
-          section: pathText || sec.heading,
-          sectionLevel: sec.level,
-          blockId: "section:" + sec.start,
-          paragraphIndex: idx,
-          subject: qSubject,
-          term: termSection ? sec.heading : qSubject,
-          text: p,
-          questionKind,
-          category,
-          heading: sec.heading,
-          headingType,
-          headingTopic,
-          domain,
-          questionHeading: questionKind === "question" ? questionHeadingText(sec.heading) : "",
-          contextBefore: nb.before,
-          contextAfter: nb.after,
-          keepDeterministic: keep,
-          llmCandidate,
+        const chunks = splitLongParagraph(p, maxParagraph);
+        chunks.forEach((ch) => {
+          segments.push({
+            kind: keep ? label : "section",
+            sourceField: isTerm ? "term" : "section",
+            section: pathText || sec.heading,
+            sectionLevel: sec.level,
+            blockId: "section:" + sec.start,
+            paragraphIndex: idx,
+            chunkIndex: ch.chunkIndex,
+            chunkCount: ch.chunkCount,
+            subject: qSubject,
+            term: termSection ? sec.heading : qSubject,
+            text: ch.text,
+            questionKind,
+            category,
+            heading: sec.heading,
+            headingType,
+            headingTopic,
+            domain,
+            questionHeading: questionKind === "question" ? questionHeadingText(sec.heading) : "",
+            contextBefore: nb.before,
+            contextAfter: nb.after,
+            keepDeterministic: keep,
+            llmCandidate,
+          });
         });
       });
       if (!sectionKept) stats.skippedSections++;
@@ -1083,12 +1409,16 @@ function prepareArticle(md, opts = {}) {
     questionLanguage: qLang,
     source,
     subject,
+    aliases,
+    domain,
     glossary,
     doc,
     allDefs,
     segments,
     stats,
-    opts: { ...o, maxAnswerChars: Number(o.maxAnswerChars) || MAX_ANSWER },
+    rejectedParagraphs: rejected,
+    opts: baseOpts,
+    skipReasons: [],
   };
 }
 
@@ -1176,13 +1506,39 @@ function gateAndBuildQa({ qas, baseQuestion, answer, seg, prep, stats, rejected,
   return added;
 }
 
+function qaTokens(s) {
+  return (String(s || "").toLowerCase().match(/[a-z0-9à-ÿ]+|[\u3400-\u9fff]/g) || []).filter((t) => t.length > 1);
+}
+
+function jaccard(a, b) {
+  const A = new Set(a);
+  const B = new Set(b);
+  if (!A.size || !B.size) return 0;
+  let inter = 0;
+  for (const x of A) if (B.has(x)) inter++;
+  return inter / (A.size + B.size - inter);
+}
+
+/** String-approximation semantic duplicate check (question and answer both near-identical). */
+function isNearDuplicateQa(a, b) {
+  const qSim = jaccard(qaTokens(a.question), qaTokens(b.question));
+  const aSim = jaccard(qaTokens(a.answer), qaTokens(b.answer));
+  if (qSim >= 0.8 && aSim >= 0.6) return true;
+  if (aSim >= 0.88 && Math.abs(String(a.answer || "").length - String(b.answer || "").length) <= 40) return true;
+  return false;
+}
+
 function finalizeArticle(prep, qas, rejected = [], opts = {}, extra = {}) {
   const stats = prep.stats;
   // Deduplicate: same question → keep longest answer; same normalized answer → keep first.
   const seenQ = new Map();
   const seenA = new Set();
   const deduped = [];
-  for (const q of qas) {
+  for (const qRaw of qas) {
+    const q = {
+      ...qRaw,
+      answer: applyDefinitionAlias(qRaw.question, qRaw.answer, prep.title, prep.aliases || []),
+    };
     const qKey = normalizeQuestion(q.question);
     const aKey = normalizeAnswer(q.answer);
     if (seenA.has(aKey)) continue;
@@ -1191,6 +1547,8 @@ function finalizeArticle(prep, qas, rejected = [], opts = {}, extra = {}) {
       if (deduped[prevIdx] && deduped[prevIdx].answer.length < q.answer.length) deduped[prevIdx] = q;
       continue;
     }
+    const nearIdx = deduped.findIndex((x) => isNearDuplicateQa(x, q));
+    if (nearIdx >= 0) continue;
     seenA.add(aKey);
     seenQ.set(qKey, deduped.length);
     deduped.push(q);
@@ -1211,7 +1569,8 @@ function finalizeArticle(prep, qas, rejected = [], opts = {}, extra = {}) {
   stats.qas = finalQas.length;
   if (!finalQas.length && !skipReasons.length) {
     if (extra && extra.llm) {
-      skipReasons.push(rejected.length ? "llm_no_accepted_qa" : "no_extractable_content");
+      const firstReject = String((rejected[0] && rejected[0].reason) || "");
+      skipReasons.push(rejected.length ? (/^math_lost/.test(firstReject) ? "math_lost" : "llm_no_accepted_qa") : "no_extractable_content");
     } else if (stats.formatRejected + stats.answerFormatRejected + stats.leakageRejected > 0 || rejected.length > 0) {
       skipReasons.push("format_or_leakage_rejected");
     } else {
@@ -1223,6 +1582,8 @@ function finalizeArticle(prep, qas, rejected = [], opts = {}, extra = {}) {
     language: prep.language,
     questionLanguage: prep.questionLanguage,
     source: prep.source,
+    aliases: prep.aliases || [],
+    domain: prep.domain || null,
     qas: finalQas,
     skipReasons,
     stats,
@@ -1244,14 +1605,16 @@ function extractWikiQAs(md, opts = {}) {
       language: prep.language,
       questionLanguage: prep.questionLanguage,
       source: prep.source,
+      aliases: prep.aliases || [],
+      domain: prep.domain || null,
       qas: [],
-      skipReasons: ["language_filtered"],
+      skipReasons: prep.skipReasons && prep.skipReasons.length ? prep.skipReasons : ["language_filtered"],
       stats: prep.stats,
-      rejectedParagraphs: [],
+      rejectedParagraphs: prep.rejectedParagraphs || [],
     };
   }
   const qas = [];
-  const rejected = [];
+  const rejected = (prep.rejectedParagraphs || []).slice();
   const usedQuestions = new Set();
   for (const seg of prep.segments) {
     if (!seg.keepDeterministic) continue;
@@ -1298,8 +1661,13 @@ function buildQaRows(article, opts = {}) {
       parts: q.parts || null,
       block_id: q.blockId || "",
       paragraph_index: q.paragraphIndex != null ? q.paragraphIndex : null,
+      chunk_index: q.chunkIndex != null ? q.chunkIndex : null,
+      chunk_count: q.chunkCount != null ? q.chunkCount : null,
       generator: q.generator || "rules",
       model_id: q.modelId || "",
+      knowledge_type: q.knowledgeType || "",
+      time_sensitivity: q.timeSensitivity || "",
+      subject: q.subject || "",
       evidence_quotes: q.evidenceQuotes || [],
     },
     evidence_quotes: q.evidenceQuotes || [],
@@ -1335,6 +1703,13 @@ module.exports = {
   slugify,
   shortHash,
   prepareArticle,
+  extractAliases,
+  applyDefinitionAlias,
+  splitLongParagraph,
+  isNearDuplicateQa,
+  isFormulaFragment,
+  isCaptionLine,
+  looksLikeMathLost,
   segmentSpec,
   allowedPhrasesFor,
   gateAndBuildQa,

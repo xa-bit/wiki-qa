@@ -1,6 +1,6 @@
 # wiki-qa — Implementation Report（Round 1：确定性基线）
 
-> 历史记录：Round 1 为不调用 LLM 的确定性提取基线。Round 2 已加入可选 LLM 生成层（`server/llm.js` / `server/llm-qa.js` / `prompts.md`）、新 wiki 集合适配、被拒段落可见性与跨集合回归；当前行为以 README、`docs/llm-generation.md` 与 `docs/qa-rules.md` 为准。
+> 历史记录：Round 1 为不调用 LLM 的确定性提取基线。Round 2 已加入可选 LLM 生成层（`server/llm.js` / `server/llm-qa.js` / `prompts.md`）、新 wiki 集合适配、被拒段落可见性与跨集合回归。Round 3 进一步加入知识稳定性门禁与标签、默认 judge 复核（`deepseek-chat`）、每段最多 3 个原子 QA、条目领域过滤（`server/domain.js`）、站点清洗与 `math_lost`、别名/全称保证、5 条/集合回归（排除 Scholarpedia）与金标抽样；当前行为与统计以 README、`docs/llm-generation.md`、`docs/qa-rules.md`、`docs/regression-collections.md` 与 `docs/gold-set.md` 为准。
 
 Date: 2026-12-16
 Project: `/Users/xsc/d/git project/wiki-qa`

@@ -24,13 +24,17 @@ function usage() {
   --no-overview               不生成 overview*.md 审阅总览
   --llm                       显式启用 LLM 生成层（默认：本地 state.json 已配置则启用）
   --no-llm                    强制确定性模板基线，不调用 LLM
-  --concurrency <N>           LLM 并发请求数
-  --verify                    生成后再用 judge 模型复核
+  --concurrency <N>           LLM 单条目内并发请求数
+  --entry-concurrency <N>     条目级并发处理数（多条目同时跑；默认 1）
+  --verify / --no-verify      生成后是否用 judge 模型复核（默认读取 state.json，默认开启）
   --language <all|en|nl|fr|zh>   条目语言过滤
   --question-language <auto|en|nl|fr|zh> 问题语言（--no-llm 基线）
   --min-def <N> --min-lead <N> --min-section <N> --min-term <N>
   --max-answer <N>            单条答案超过此长度时按段落/句子拆分（0=不拆）
   --max-qa <N>                每条最多 QA 数（0=不限制）
+  --max-paragraph <N>         超长段落按句群切分阈值（默认 1000）
+  --min-domain <0..3>         条目领域相关性阈值（默认 2；0=不过滤）
+  --deadline <YYYY-MM-DD>     修订时间早于此日期的来源标记为过时并跳过
   --no-definitions --no-lead --no-sections --no-glossary
   --help
 `);
@@ -79,6 +83,9 @@ async function main() {
   if (a["min-term"] != null) opts.minTermChars = Number(a["min-term"]);
   if (a["max-answer"]) opts.maxAnswerChars = Number(a["max-answer"]);
   if (a["max-qa"]) opts.maxQaPerArticle = Number(a["max-qa"]);
+  if (a["max-paragraph"] != null) opts.maxParagraphChars = Math.max(300, Number(a["max-paragraph"]) || 1000);
+  if (a["min-domain"] != null) opts.minDomainScore = Math.max(0, Math.min(3, Math.floor(Number(a["min-domain"]) || 0)));
+  if (a.deadline != null) opts.deadline = String(a.deadline || "").trim();
   if (a.includeDefinitions === false) opts.includeDefinitions = false;
   if (a.includeLead === false) opts.includeLead = false;
   if (a.includeSections === false) opts.includeSections = false;
@@ -92,6 +99,7 @@ async function main() {
   }
   if (a.concurrency != null) llm = { ...llm, concurrency: Math.max(1, Math.min(16, Number(a.concurrency) || 4)) };
   if (a.verify != null) llm = { ...llm, verify: !!a.verify };
+  const entryConcurrency = a["entry-concurrency"] != null ? Math.max(1, Math.min(32, Math.floor(Number(a["entry-concurrency"]) || 1))) : 1;
 
   const files =
     a.files != null
@@ -117,6 +125,7 @@ async function main() {
       writeOverview,
       llm,
       files,
+      entryConcurrency,
       log: (line) => console.log(line),
     });
     console.log("\n=== 完成 ===");

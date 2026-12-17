@@ -11,8 +11,8 @@ const path = require("path");
 const PROMPTS_MD_PATH = path.join(__dirname, "..", "prompts.md");
 const SECTION_RE = /<!--\s*prompt:\s*([a-zA-Z0-9_-]+)\s*\|\s*language:\s*([a-zA-Z-]+)\s*-->/g;
 
-const GENERATE_PLACEHOLDERS = ["{{title}}", "{{section}}", "{{language}}", "{{target}}", "{{context}}"];
-const JUDGE_PLACEHOLDERS = ["{{section}}", "{{target}}", "{{context}}", "{{question}}", "{{answer}}"];
+const GENERATE_PLACEHOLDERS = ["{{title}}", "{{aliases}}", "{{section}}", "{{language}}", "{{target}}", "{{context}}"];
+const JUDGE_PLACEHOLDERS = ["{{title}}", "{{section}}", "{{target}}", "{{context}}", "{{question}}", "{{answer}}"];
 
 function parsePromptsMd(raw) {
   const text = String(raw || "");

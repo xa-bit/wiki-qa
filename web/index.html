@@ -96,6 +96,7 @@
             <span>供应商</span>
             <select id="llm-provider" class="browser-select">
               <option value="deepseek">DeepSeek</option>
+              <option value="opencode-go">OpenCode Go（DeepSeek）</option>
               <option value="openai">OpenAI</option>
               <option value="siliconflow">SiliconFlow</option>
               <option value="zhipu">智谱 GLM</option>
@@ -112,8 +113,10 @@
           <label class="field"><span>temperature</span><input type="text" id="llm-temp" style="width: 72px" /></label>
           <label class="field"><span>max tokens</span><input type="text" id="llm-maxtokens" style="width: 90px" /></label>
           <label class="field"><span>并发请求数</span><input type="text" id="llm-concurrency" style="width: 72px" /></label>
+          <button id="llm-scan-btn" class="secondary mini" type="button">扫描模型</button>
           <button id="llm-test-btn" class="secondary mini" type="button">测试模型</button>
           <span id="llm-test-result" class="summary"></span>
+          <span id="llm-models-hint" class="summary"></span>
         </div>
         <p class="hint">提示词唯一来源是项目根目录 <code>prompts.md</code>；生成结果经确定性门禁（证据逐字在原文中、问题自含、无答案泄漏、答案无引用/悬空指代且为完整句）。API Key 不写入仓库与 manifest。</p>
       </details>

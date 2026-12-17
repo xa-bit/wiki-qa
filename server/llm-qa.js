@@ -3,18 +3,20 @@
 /**
  * LLM QA generation layer.
  *
- * Flow per prepared paragraph segment:
- *   title + section path + neighbor context + target paragraph
- *   -> LLM JSON {answerable, question, answer, evidence_quotes, reason}
- *   -> deterministic gates:
- *        - evidence_quotes must be verbatim substrings of target/context (>=1 from target)
- *        - question format/self-containment/no source navigation
- *        - question/answer leakage check
- *        - answer citation/URL stripping + source-reference check
- *        - answer dangling-reference (preceding paragraph/following matters) check
- *        - answer complete-sentence check
- *        - optional LLM judge (llm.verify)
- *   -> one paragraph one QA; finalize/dedup/IDs via wiki.finalizeArticle.
+ * Per prepared paragraph segment:
+ *   title + aliases + section path + neighbor context + target paragraph
+ *   -> LLM JSON {answerable, items:[{question, answer, evidence_quotes, knowledge_type, time_sensitivity, subject}], reason}
+ *   -> deterministic gates per item:
+ *        - time_sensitivity must be "stable"; knowledge_type validated
+ *        - evidence_quotes verbatim substrings (>=1 from target)
+ *        - question format / no source navigation / no residue / no leakage
+ *        - answer citation stripping, source-reference check, no residue, complete sentence,
+ *          explicit subject (no It/This/它 start), non-tautology
+ *        - stability guard: no relative time, year-specific events, organization actor, news, education
+ *        - optional judge (default on in state; different model): faithful, self_contained,
+ *          answerable, timeless, non_trivial
+ *   -> up to maxItemsPerParagraph atomic QAs per paragraph (main proposition first)
+ *   -> finalize/dedup/IDs via wiki.finalizeArticle.
  * --no-llm baseline stays deterministic (server/wiki.js extractWikiQAs).
  */
 
@@ -22,7 +24,20 @@ const wiki = require("./wiki");
 const questions = require("./questions");
 const llmClient = require("./llm");
 const prompts = require("./prompts");
-const { formatQuestion, formatAnswer, leakage, sanitizeAnswer, checkResidue, sentenceComplete } = require("./format");
+const {
+  formatQuestion,
+  formatAnswer,
+  leakage,
+  sanitizeAnswer,
+  checkResidue,
+  sentenceComplete,
+  explicitSubject,
+  checkStability,
+  normalizeMathDelimiters,
+} = require("./format");
+
+const KNOWLEDGE_TYPES = new Set(["definition", "mechanism", "relation", "quantitative", "regulation", "classification", "history", "other"]);
+const TIME_SENSITIVITY = new Set(["stable", "time_bound", "volatile"]);
 
 function clip(s, n = 180) {
   const t = String(s == null ? "" : s).replace(/\s+/g, " ").trim();
@@ -43,8 +58,10 @@ function buildContext(seg) {
 function buildPrompt(prep, seg) {
   const tpl = prompts.getGenerateTemplate();
   const section = seg.section || (seg.heading ? seg.heading : "");
+  const aliases = Array.isArray(prep.aliases) && prep.aliases.length ? prep.aliases.join("; ") : "(none)";
   return prompts.fillTemplate(tpl, {
     title: prep.title,
+    aliases,
     section: section || "(none)",
     language: prep.language || "en",
     target: seg.text,
@@ -78,6 +95,7 @@ async function verifyWithJudge(judgeCfg, prep, seg, question, answer) {
   if (!judgeCfg || !judgeCfg.endpoint) return { ok: true, skipped: true };
   const tpl = prompts.getJudgeTemplate();
   const prompt = prompts.fillTemplate(tpl, {
+    title: prep.title || "",
     section: seg.section || "",
     target: seg.text,
     context: buildContext(seg),
@@ -85,22 +103,74 @@ async function verifyWithJudge(judgeCfg, prep, seg, question, answer) {
     answer,
   });
   try {
-    const raw = await llmClient.chatCompletion(judgeCfg, prompt, { timeoutMs: 120000, retries: 1 });
+    const raw = await llmClient.chatCompletion(judgeCfg, prompt, { timeoutMs: 120000, retries: 4 });
     const obj = prompts.extractJson(raw);
     if (!obj) return { ok: false, reason: "judge_invalid_json" };
     if (obj.faithful === false) return { ok: false, reason: "judge_unfaithful: " + clip(obj.reject_reason || "", 120) };
     if (obj.self_contained === false) return { ok: false, reason: "judge_not_self_contained: " + clip(obj.reject_reason || "", 120) };
     if (obj.answerable === false) return { ok: false, reason: "judge_not_answerable: " + clip(obj.reject_reason || "", 120) };
+    if (obj.timeless === false) return { ok: false, reason: "judge_not_timeless: " + clip(obj.reject_reason || "", 120) };
+    if (obj.non_trivial === false) return { ok: false, reason: "judge_trivial: " + clip(obj.reject_reason || "", 120) };
     return { ok: true, reason: "" };
   } catch (e) {
     return { ok: false, reason: "judge_error: " + clip(e.message || e, 120) };
   }
 }
 
-/** Deterministic validation of one LLM JSON object. */
-function evaluateObject(prep, seg, obj) {
+function isTautological(question, answer) {
+  const norm = (s) =>
+    String(s || "")
+      .toLowerCase()
+      .replace(/[?.!？。！，,;:：'"“”‘’()（）\s]+/g, "");
+  const q = norm(question);
+  const a = norm(answer);
+  if (!q || !a) return true;
+  if (q === a) return true;
+  // Answer that only repeats the question words plus a generic copula is trivial.
+  const qTokens = new Set(
+    String(question || "")
+      .toLowerCase()
+      .match(/[a-z0-9à-ÿ]+|[\u3400-\u9fff]/g) || []
+  );
+  const aTokens = String(answer || "")
+    .toLowerCase()
+    .match(/[a-z0-9à-ÿ]+|[\u3400-\u9fff]/g) || [];
+  if (qTokens.size && aTokens.length) {
+    const overlap = aTokens.filter((t) => qTokens.has(t)).length / aTokens.length;
+    if (overlap >= 0.9 && aTokens.length <= qTokens.size + 2) return true;
+  }
+  return false;
+}
+
+/** Normalize model output to an items array (supports legacy single-QA shape). */
+function extractItems(obj) {
+  if (!obj || typeof obj !== "object") return [];
+  if (Array.isArray(obj.items)) return obj.items.filter((x) => x && typeof x === "object");
+  if (obj.question || obj.answer) {
+    return [
+      {
+        question: obj.question,
+        answer: obj.answer,
+        evidence_quotes: obj.evidence_quotes,
+        knowledge_type: obj.knowledge_type || "other",
+        time_sensitivity: obj.time_sensitivity || "stable",
+        subject: obj.subject || "",
+      },
+    ];
+  }
+  return [];
+}
+
+/** Deterministic validation of one LLM item. */
+function evaluateItem(prep, seg, obj) {
   if (!obj || typeof obj !== "object") return { ok: false, reason: "llm_invalid_json", retryable: true };
-  if (obj.answerable !== true) return { ok: false, reason: "llm_missing_answerable_flag", retryable: true };
+  let knowledgeType = String(obj.knowledge_type || "other").toLowerCase();
+  if (!KNOWLEDGE_TYPES.has(knowledgeType)) knowledgeType = "other";
+  const timeSensitivity = String(obj.time_sensitivity || "stable").toLowerCase();
+  if (!TIME_SENSITIVITY.has(timeSensitivity)) return { ok: false, reason: "llm_invalid_time_sensitivity", retryable: true, snippet: seg.text };
+  if (timeSensitivity !== "stable") {
+    return { ok: false, reason: "llm_time_sensitivity: " + timeSensitivity, retryable: false, snippet: normSpace(obj.question || seg.text) };
+  }
   const question = normSpace(obj.question || "");
   let answer = normSpace(obj.answer || "").replace(/\s+/g, " ").trim();
   if (!question || !answer) return { ok: false, reason: "llm_empty_question_or_answer", retryable: true, snippet: seg.text };
@@ -109,7 +179,7 @@ function evaluateObject(prep, seg, obj) {
   if (!/[?？]\s*$/.test(question)) return { ok: false, reason: "llm_question_missing_question_mark", retryable: true, snippet: question };
   const ev = validateEvidence(seg, obj);
   if (!ev.ok) return { ok: false, reason: "llm_evidence: " + ev.reason, retryable: true, snippet: seg.text };
-  answer = sanitizeAnswer(answer);
+  answer = sanitizeAnswer(normalizeMathDelimiters(answer));
   if (!answer) return { ok: false, reason: "llm_answer_empty_after_clean", retryable: true, snippet: seg.text };
   const qf = formatQuestion(question);
   if (!qf.ok) return { ok: false, reason: "llm_question_format: " + qf.hits.join("；"), retryable: true, snippet: question };
@@ -121,10 +191,24 @@ function evaluateObject(prep, seg, obj) {
   if (!aRes.ok) return { ok: false, reason: "llm_answer_residue: " + aRes.hits.join("；"), retryable: true, snippet: answer };
   const sent = sentenceComplete(answer);
   if (!sent.ok) return { ok: false, reason: "llm_answer_sentence: " + sent.reason, retryable: true, snippet: answer };
+  const subj = explicitSubject(answer);
+  if (!subj.ok) return { ok: false, reason: "llm_answer_" + subj.reason, retryable: true, snippet: answer };
+  const stab = checkStability(question + "\n" + answer);
+  if (!stab.ok) return { ok: false, reason: "llm_stability: " + stab.hits.join("；"), retryable: false, snippet: question };
+  if (isTautological(question, answer)) return { ok: false, reason: "llm_tautology", retryable: true, snippet: answer };
   const allowed = wiki.allowedPhrasesFor(prep, seg);
   const lk = leakage(question, answer, allowed);
   if (!lk.ok) return { ok: false, reason: "llm_leakage: longest=" + lk.longest, retryable: true, snippet: question };
-  return { ok: true, question, answer, quotes: ev.quotes, leakage: lk };
+  return {
+    ok: true,
+    question,
+    answer,
+    quotes: ev.quotes,
+    leakage: lk,
+    knowledgeType,
+    timeSensitivity,
+    subject: normSpace(obj.subject || ""),
+  };
 }
 
 function ruleFallback(seg, prep) {
@@ -159,34 +243,43 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
       language: prep.language,
       questionLanguage: prep.questionLanguage,
       source: prep.source,
+      aliases: prep.aliases || [],
+      domain: prep.domain || null,
       qas: [],
-      skipReasons: ["language_filtered"],
+      skipReasons: prep.skipReasons && prep.skipReasons.length ? prep.skipReasons : ["language_filtered"],
       stats: prep.stats,
-      rejectedParagraphs: [],
+      rejectedParagraphs: prep.rejectedParagraphs || [],
     };
   }
   const gen = llmConfig.generator || {};
   const concurrency = Math.max(1, Math.min(16, Number(llmConfig.concurrency) || 4));
   const verify = !!llmConfig.verify;
   const fallbackToRules = llmConfig.fallbackToRules !== false;
+  const maxItems = Math.max(1, Math.min(5, Number(llmConfig.maxItemsPerParagraph) || 3));
   const retries = llmConfig.retries != null ? Math.max(0, Math.min(3, Number(llmConfig.retries) || 0)) : 1;
   const candidates = prep.segments.filter((seg) => seg.llmCandidate || seg.keepDeterministic);
 
   const llmStats = {
     enabled: true,
     model_id: gen.modelId || gen.modelName || "",
+    judge_model_id: verify && llmConfig.judge ? llmConfig.judge.modelId || llmConfig.judge.modelName || "" : "",
     endpoint: gen.endpoint || "",
     concurrency,
     verify,
+    max_items_per_paragraph: maxItems,
     candidates: candidates.length,
     calls: 0,
     promptTokens: 0,
     completionTokens: 0,
     totalTokens: 0,
+    paragraphsAnswerable: 0,
     answerable: 0,
     notAnswerable: 0,
     rejected: 0,
     gateRejected: 0,
+    stabilityRejected: 0,
+    timeSensitivityRejected: 0,
+    judgeRejected: 0,
     parseErrors: 0,
     errors: 0,
     fallback: 0,
@@ -197,6 +290,9 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
     const segRejected = [];
     const reject = (reason, snippet) => {
       llmStats.rejected++;
+      if (/stability|time_sensitivity/.test(reason)) llmStats.stabilityRejected++;
+      if (/judge/.test(reason)) llmStats.judgeRejected++;
+      if (/time_sensitivity/.test(reason)) llmStats.timeSensitivityRejected++;
       segRejected.push({
         section: seg.section || "",
         block_id: seg.blockId || "",
@@ -215,7 +311,7 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
         llmStats.calls++;
         raw = await llmClient.chatCompletion(gen, prompt, {
           timeoutMs: 180000,
-          retries: 1,
+          retries: 4,
           onUsage: (usage) => {
             if (!usage) return;
             llmStats.promptTokens += usage.promptTokens;
@@ -247,50 +343,86 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
         });
         return { qas: segQas, rejected: segRejected };
       }
-      const ev = evaluateObject(prep, seg, obj);
-      if (!ev.ok) {
-        if (attempt < retries && ev.retryable) {
-          feedback = ev.reason;
+      if (obj.answerable !== true) {
+        if (attempt < retries) {
+          feedback = "missing answerable flag";
           continue;
         }
-        reject(ev.reason, ev.snippet);
+        reject("llm_missing_answerable_flag", seg.text);
         return { qas: segQas, rejected: segRejected };
       }
-      if (verify) {
-        const judgeCheck = await verifyWithJudge(llmConfig.judge, prep, seg, ev.question, ev.answer);
-        if (!judgeCheck.ok) {
-          if (attempt < retries) {
-            feedback = "quality review failed: " + judgeCheck.reason;
+      const items = extractItems(obj);
+      if (!items.length) {
+        if (attempt < retries) {
+          feedback = "items array is empty";
+          continue;
+        }
+        reject("llm_no_items", seg.text);
+        return { qas: segQas, rejected: segRejected };
+      }
+      const accepted = [];
+      let retryReason = "";
+      for (const item of items.slice(0, maxItems)) {
+        const ev = evaluateItem(prep, seg, item);
+        if (!ev.ok) {
+          retryReason = ev.reason;
+          if (ev.retryable) break;
+          reject(ev.reason, ev.snippet);
+          continue;
+        }
+        if (verify) {
+          const judgeCheck = await verifyWithJudge(llmConfig.judge, prep, seg, ev.question, ev.answer);
+          if (!judgeCheck.ok) {
+            reject("llm_" + judgeCheck.reason, ev.answer);
+            retryReason = "quality review failed: " + judgeCheck.reason;
             continue;
           }
-          reject("llm_judge: " + judgeCheck.reason, ev.answer);
-          return { qas: segQas, rejected: segRejected };
         }
+        accepted.push(ev);
       }
-      llmStats.answerable++;
-      wiki.incrementStats(prep.stats, seg);
-      segQas.push({
-        id: "",
-        kind: seg.kind,
-        question: ev.question,
-        answer: ev.answer,
-        section: seg.section || "",
-        part: null,
-        parts: null,
-        sourceField: seg.sourceField || seg.kind,
-        sectionLevel: seg.sectionLevel || null,
-        blockId: seg.blockId || "",
-        paragraphIndex: seg.paragraphIndex != null ? seg.paragraphIndex : null,
-        evidenceQuotes: ev.quotes,
-        generator: "llm",
-        modelId: gen.modelId || gen.modelName || "",
-        formatCheck: { ok: true, hits: [] },
-        answerFormatCheck: { ok: true, hits: [] },
-        leakageCheck: { ok: true, longest: ev.leakage.longest },
-        residueCheck: { ok: true, hits: [] },
-        sentenceCheck: { ok: true, reason: "" },
-        evidenceCheck: { ok: true, quotes: ev.quotes.length },
-      });
+      // If all failing items were retryable and nothing was accepted, ask for one correction pass.
+      if (!accepted.length && retryReason && attempt < retries && !/judge_/.test(retryReason)) {
+        feedback = retryReason;
+        continue;
+      }
+      if (!accepted.length) {
+        if (!segRejected.length) reject("llm_gate_rejected: " + (retryReason || "unknown"), seg.text);
+        return { qas: segQas, rejected: segRejected };
+      }
+      llmStats.paragraphsAnswerable++;
+      for (const ev of accepted) {
+        llmStats.answerable++;
+        wiki.incrementStats(prep.stats, seg);
+        segQas.push({
+          id: "",
+          kind: seg.kind,
+          question: ev.question,
+          answer: ev.answer,
+          section: seg.section || "",
+          part: null,
+          parts: null,
+          sourceField: seg.sourceField || seg.kind,
+          sectionLevel: seg.sectionLevel || null,
+          blockId: seg.blockId || "",
+          paragraphIndex: seg.paragraphIndex != null ? seg.paragraphIndex : null,
+          chunkIndex: seg.chunkIndex != null ? seg.chunkIndex : null,
+          chunkCount: seg.chunkCount != null ? seg.chunkCount : null,
+          evidenceQuotes: ev.quotes,
+          generator: "llm",
+          modelId: gen.modelId || gen.modelName || "",
+          knowledgeType: ev.knowledgeType,
+          timeSensitivity: ev.timeSensitivity,
+          subject: ev.subject,
+          formatCheck: { ok: true, hits: [] },
+          answerFormatCheck: { ok: true, hits: [] },
+          leakageCheck: { ok: true, longest: ev.leakage.longest },
+          residueCheck: { ok: true, hits: [] },
+          sentenceCheck: { ok: true, reason: "" },
+          subjectCheck: { ok: true, reason: "" },
+          stabilityCheck: { ok: true, hits: [] },
+          evidenceCheck: { ok: true, quotes: ev.quotes.length },
+        });
+      }
       return { qas: segQas, rejected: segRejected };
     }
     // Network/API error path
@@ -319,7 +451,7 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
   }
   await Promise.all(Array.from({ length: workerCount }, () => worker()));
   const allQas = [];
-  const allRejected = [];
+  const allRejected = (prep.rejectedParagraphs || []).slice();
   for (const r of results) {
     if (!r) continue;
     if (r.qas && r.qas.length) allQas.push(...r.qas);
@@ -333,5 +465,7 @@ module.exports = {
   extractWikiQAsLlm,
   buildPrompt,
   validateEvidence,
-  evaluateObject,
+  evaluateItem,
+  extractItems,
+  isTautological,
 };

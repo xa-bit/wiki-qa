@@ -11,6 +11,22 @@ function normalizeEndpoint(endpoint) {
   return String(endpoint || "").replace(/:\/\/0\.0\.0\.0(:\d+)?/, "://127.0.0.1$1");
 }
 
+/** OpenCode Go (https://opencode.ai) is OpenAI-compatible but requires an x-opencode-session header. */
+const OPENCODE_SESSION_ID = "ses_wikiqa_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+function isOpenCodeEndpoint(endpoint) {
+  try {
+    return /(^|\.)opencode\.ai$/i.test(new URL(String(endpoint || "")).hostname);
+  } catch {
+    return false;
+  }
+}
+function openCodeHeaders(endpoint, headers) {
+  if (isOpenCodeEndpoint(endpoint) && !headers["x-opencode-session"]) {
+    headers["x-opencode-session"] = OPENCODE_SESSION_ID;
+  }
+  return headers;
+}
+
 function chatUrls(endpoint) {
   const base = normalizeEndpoint(endpoint).replace(/\/+$/, "");
   const urls = [`${base}/chat/completions`];
@@ -63,9 +79,21 @@ async function requestJson(url, { method = "GET", headers = {}, body, timeoutMs 
     } catch {
       json = null;
     }
-    return { status: res.status, ok: res.ok, text, json };
+    return { status: res.status, ok: res.ok, text, json, headers: res.headers };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/** Retry-After seconds from a response, or 0. */
+function retryAfterMs(res) {
+  try {
+    const h = res && res.headers && typeof res.headers.get === "function" ? res.headers.get("retry-after") : null;
+    if (!h) return 0;
+    const n = Number(h);
+    return Number.isFinite(n) && n > 0 ? Math.min(60000, n * 1000) : 0;
+  } catch {
+    return 0;
   }
 }
 
@@ -118,7 +146,7 @@ async function chatCompletion(
   for (let attempt = 0; attempt <= retries; attempt++) {
     for (const url of urls) {
       try {
-        const headers = { "content-type": "application/json" };
+        const headers = openCodeHeaders(cfg.endpoint, { "content-type": "application/json" });
         if (cfg.apiKey) headers.authorization = `Bearer ${cfg.apiKey}`;
         const body = {
           model: cfg.modelId || cfg.modelName,
@@ -133,7 +161,13 @@ async function chatCompletion(
         if (reasoning) Object.assign(body, reasoning);
         const res = await requestJson(url, { method: "POST", headers, body, timeoutMs });
         if (res.status === 404 || res.status === 405) continue;
-        if (!res.ok) throw new Error(`HTTP ${res.status}: ${clip(res.text, 160)}`);
+        if (!res.ok) {
+          const err = new Error(`HTTP ${res.status}: ${clip(res.text, 160)}`);
+          err.status = res.status;
+          err.retryable = res.status === 429 || res.status >= 500;
+          err.retryAfterMs = retryAfterMs(res);
+          throw err;
+        }
         const fr = extractFinishReason(res.json);
         const content = extractContent(res.json);
         if (onUsage) {
@@ -164,9 +198,15 @@ async function chatCompletion(
         return content;
       } catch (e) {
         lastErr = e;
+        if (e && e.retryable) break; // retryable error: go straight to backoff
+        if (e && e.status && e.status !== 429 && e.status < 500) break;
       }
     }
-    if (attempt < retries) await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+    if (attempt < retries) {
+      const base = lastErr && lastErr.retryAfterMs ? lastErr.retryAfterMs : Math.min(15000, 1500 * Math.pow(2, attempt));
+      const wait = Math.min(60000, base + Math.floor(Math.random() * 500));
+      await new Promise((r) => setTimeout(r, wait));
+    }
   }
   throw new Error(`LLM 调用失败 (${cfg.modelId || cfg.endpoint}): ${lastErr ? lastErr.message : "unknown"}`);
 }
@@ -174,7 +214,7 @@ async function chatCompletion(
 async function listModels(cfg) {
   const base = String((cfg && cfg.endpoint) || "").trim();
   if (!base) return { ok: false, models: [], detail: "未填写接口地址" };
-  const headers = {};
+  const headers = openCodeHeaders(base, {});
   if (cfg.apiKey) headers.authorization = `Bearer ${cfg.apiKey}`;
   let lastErr = null;
   for (const url of modelsUrls(base)) {
@@ -200,16 +240,58 @@ async function listModels(cfg) {
         continue;
       }
       const models = [];
+      const details = [];
       for (const m of arr) {
         const id = String(typeof m === "string" ? m : (m && (m.id || m.model || m.name)) || "").trim();
-        if (id && !models.includes(id)) models.push(id);
+        if (!id) continue;
+        if (!models.includes(id)) models.push(id);
+        const obj = typeof m === "string" ? { id } : m;
+        details.push({
+          id,
+          name: String(obj.name || ""),
+          canonical_id: String(obj.canonical_id || ""),
+          family: String(obj.family || ""),
+          release_date: String(obj.release_date || ""),
+          last_updated: String(obj.last_updated || ""),
+          type: String(obj.type || ""),
+        });
       }
-      return { ok: true, models, detail: `${models.length} 个模型` };
+      return { ok: true, models, details, detail: `${models.length} 个模型` };
     } catch (e) {
       lastErr = e;
     }
   }
   return { ok: false, models: [], detail: (lastErr && lastErr.message) || "连接失败" };
+}
+
+function dateScore(s) {
+  const m = String(s || "").match(/(\d{4})-(\d{2})-(\d{2})/);
+  return m ? Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]) : 0;
+}
+
+function versionScore(id) {
+  const m = String(id || "").match(/v(\d+)(?:\.(\d+))?/i);
+  return m ? Number(m[1]) * 1000 + Number(m[2] || 0) : 0;
+}
+
+/** Pick the newest DeepSeek model from /models details (fallback: version number in id). */
+function selectLatestDeepSeekModel(modelsOrDetails) {
+  const arr = Array.isArray(modelsOrDetails) ? modelsOrDetails : [];
+  const candidates = arr
+    .map((m) => (typeof m === "string" ? { id: m } : m || {}))
+    .filter((m) => /deepseek/i.test(`${m.id || ""} ${m.name || ""} ${m.canonical_id || ""} ${m.family || ""}`));
+  if (!candidates.length) return { ok: false, modelId: "", candidates: [] };
+  candidates.sort((a, b) => {
+    const da = Math.max(dateScore(a.last_updated), dateScore(a.release_date));
+    const db = Math.max(dateScore(b.last_updated), dateScore(b.release_date));
+    if (da !== db) return db - da;
+    const va = versionScore(a.id);
+    const vb = versionScore(b.id);
+    if (va !== vb) return vb - va;
+    return String(b.id || "").localeCompare(String(a.id || ""));
+  });
+  const best = candidates[0];
+  return { ok: true, modelId: String(best.id || ""), candidates: candidates.map((x) => x.id) };
 }
 
 async function testModel(cfg) {
@@ -225,6 +307,8 @@ module.exports = {
   chatCompletion,
   testModel,
   listModels,
+  selectLatestDeepSeekModel,
+  isOpenCodeEndpoint,
   chatUrls,
   modelsUrls,
   normalizeEndpoint,

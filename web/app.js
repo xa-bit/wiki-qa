@@ -583,6 +583,7 @@ function bindEvents() {
 
   const PROVIDER_ENDPOINTS = {
     deepseek: "https://api.deepseek.com/v1",
+    "opencode-go": "https://opencode.ai/inference/go/openai/v1",
     openai: "https://api.openai.com/v1",
     siliconflow: "https://api.siliconflow.cn/v1",
     zhipu: "https://open.bigmodel.cn/api/paas/v4",
@@ -593,15 +594,58 @@ function bindEvents() {
     custom: "",
   };
   $("llm-provider").addEventListener("change", () => {
-    const ep = PROVIDER_ENDPOINTS[$("llm-provider").value];
+    const p = $("llm-provider").value;
+    const ep = PROVIDER_ENDPOINTS[p];
     if (ep) $("llm-endpoint").value = ep;
+    if (p === "opencode-go" && !/deepseek/i.test($("llm-model").value.trim())) {
+      $("llm-model").value = "deepseek-v4.1-flash";
+    }
     scheduleSave();
+  });
+  function isOpenCodeProvider() {
+    const p = $("llm-provider").value;
+    if (p === "opencode-go") return true;
+    const ep = $("llm-endpoint").value.trim();
+    return /opencode\.ai/i.test(ep);
+  }
+  async function scanModels(applyLatest) {
+    const hint = $("llm-models-hint");
+    hint.textContent = "扫描模型…";
+    try {
+      const r = await api("/api/models", { settings: collectSettings() });
+      if (!r.ok) {
+        hint.textContent = "✗ 扫描失败：" + (r.detail || r.error || "");
+        return r;
+      }
+      if (isOpenCodeProvider()) {
+        const latest = r.latest_deepseek || "";
+        if (applyLatest && latest) {
+          $("llm-model").value = latest;
+          scheduleSave();
+        }
+        const names = (r.models || []).join(", ");
+        hint.textContent = `OpenCode Go 可用 DeepSeek：${names || "（未发现）"} · 最新 ${latest || "n/a"}`;
+      } else {
+        hint.textContent = `可用模型：${(r.models || []).slice(0, 8).join(", ")}${(r.models || []).length > 8 ? " …" : ""}`;
+      }
+      return r;
+    } catch (e) {
+      hint.textContent = "✗ " + e.message;
+      return null;
+    }
+  }
+  $("llm-scan-btn").addEventListener("click", async () => {
+    await scanModels(true);
   });
   $("llm-test-btn").addEventListener("click", async () => {
     const out = $("llm-test-result");
     out.textContent = "测试中…";
     try {
       const r = await api("/api/llm-test", { settings: collectSettings() });
+      if (r.deepseek && r.deepseek.modelId && isOpenCodeProvider() && !/deepseek/i.test($("llm-model").value.trim())) {
+        $("llm-model").value = r.deepseek.modelId;
+        scheduleSave();
+      }
       const ok = r.test && r.test.ok;
       out.textContent = `${ok ? "✔ 可用" : "✗ 不可用"}：${(r.test && r.test.detail) || ""}${r.models && r.models.length ? ` · 模型 ${r.models.slice(0, 6).join(", ")}` : ""}`;
     } catch (e) {

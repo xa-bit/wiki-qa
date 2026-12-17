@@ -9,7 +9,9 @@
     "extract": "node scripts/run-wiki-qa.js",
     "overview": "node scripts/export-overview.js",
     "regress": "node scripts/regress-first10.js",
-    "regress:collections": "node scripts/regress-collections.js"
+    "regress:collections": "node scripts/regress-collections.js",
+    "gold": "node scripts/sample-gold-set.js",
+    "extract:all": "node scripts/run-all-wikis.js"
   },
   "license": "MIT"
 }

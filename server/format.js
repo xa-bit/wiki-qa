@@ -175,6 +175,84 @@ function sentenceComplete(answer) {
   return { ok: true, reason: "" };
 }
 
+/** Normalize math delimiters to a single style: \(...\) -> $...$, \[...\] -> $$...$$. */
+function normalizeMathDelimiters(text) {
+  let t = String(text || "");
+  t = t.replace(/\\\[([\s\S]*?)\\\]/g, (_m, c) => "$$" + String(c).trim() + "$$");
+  t = t.replace(/\\\(([\s\S]*?)\\\)/g, (_m, c) => "$" + String(c).trim() + "$");
+  return t;
+}
+
+/**
+ * Answers must open with an explicit grammatical subject, not an unresolved
+ * pronoun ("It enhances ...", "它会增强 ...", "This means ...").
+ */
+function explicitSubject(answer) {
+  const t = String(answer || "").trim();
+  if (!t) return { ok: false, reason: "empty" };
+  const enPronounVerb = /^(?:It|They|He|She|We|You|I|Its|Their|His|Her|Them|This|These|Those|That|Such)\s+(?:is|are|was|were|has|have|had|can|could|will|would|may|might|must|should|does|do|did|be|becomes?|became|helps?|causes?|produces?|means?|refers?|allows?|requires?|makes?|shows?|indicates?|leads?|increases?|decreases?|represents?|serves?|provides?|affects?|influences?|occurs?|differs?|depends?|controls?|determines?|results?|creates?|forms?|enables?|contains?|includes?|uses?|gives?|carries?|keeps?|brings?|supports?|drives?|moves?|transfers?|stores?|releases?|absorbs?|enhances?|strengthens?|weakens?|reduces?|keeps?|fuels?|drives?)\b/i;
+  if (enPronounVerb.test(t)) return { ok: false, reason: "answer_pronoun_start" };
+  if (/^(?:它|它们|他|他们|她|她们|其)/.test(t)) return { ok: false, reason: "answer_pronoun_start" };
+  return { ok: true, reason: "" };
+}
+
+const STABILITY_PATTERNS = [
+  {
+    re: /\b(?:in\s+the\s+(?:last|past)|over\s+the\s+(?:last|past))\s+\d+\s+(?:years?|decades?|centur(?:y|ies))\b/i,
+    label: "relative_time",
+  },
+  {
+    re: /\bsince\s+(?:1[89]|20)\d{2}\b|\bas\s+of\s+(?:1[89]|20)\d{2}\b/i,
+    label: "relative_time",
+  },
+  {
+    re: /\b(?:currently|at\s+present|nowadays|recently|recent\s+(?:research|study|report|findings?)|new\s+research|annual\s+report|projected\s+to|is\s+expected\s+to|are\s+expected\s+to)\b/i,
+    label: "relative_time",
+  },
+  {
+    re: /(?:目前|当前|當前|近年来|近年來|最近|过去\s*\d+\s*年|過去\s*\d+\s*年|近\s*\d+\s*年|自\s*(?:19|20)\d{2}\s*年|至今|最新研究|年度报告|年度報告|正在[^，。]{0,8}(?:上升|增加|减少|下降|变化|變化))/,
+    label: "relative_time",
+  },
+  {
+    re: /(?:^|[^0-9])(?:1[89]|20)\d{2}\s*年/,
+    label: "specific_year",
+  },
+  {
+    re: /\b(?:in|since|from|by|until|during|between|through)\s+(?:1[89]|20)\d{2}\b(?!\s*(?:m|km|mm|cm|ft|feet|met(?:er|re)s?|years?|yrs?|ka|ma|kg|g\b|%|°))|\b(?:1[89]|20)\d{2}s\b/i,
+    label: "specific_year",
+  },
+  {
+    re: /^(?:which|what)\s+(?:organization|organisation|agency|institution|company|report|study)\b/i,
+    label: "organization_actor",
+  },
+  {
+    re: /\b(?:NOAA|NASA|IPCC|Global\s+Carbon\s+Project)\s+(?:collects?|uses?|monitors?|studies?|reports?|projects?|dispatches?|researchers?|scientists?|scholar)\b/i,
+    label: "organization_actor",
+  },
+  {
+    re: /\b(?:a\s+new\s+(?:study|research|report)|new\s+study|study\s+(?:finds?|shows?|suggests?)|researchers?\s+(?:found|show|report)|according\s+to\s+(?:a\s+)?(?:report|study))\b/i,
+    label: "news_or_report",
+  },
+  {
+    re: /(?:education\s+connection|learning\s+lesson|take\s+it\s+to\s+the\s+max)/i,
+    label: "education_or_lesson",
+  },
+];
+
+/**
+ * Deterministic stability guard: time-bound / relative-time / year-specific
+ * event / organization-actor / news / education patterns must not be exported
+ * as stable knowledge.
+ */
+function checkStability(text) {
+  const t = String(text || "");
+  const hits = [];
+  for (const p of STABILITY_PATTERNS) {
+    if (p.re.test(t)) hits.push(p.label);
+  }
+  return { ok: hits.length === 0, hits: [...new Set(hits)] };
+}
+
 function wordTokens(s) {
   return (String(s || "").toLowerCase().match(/[a-z0-9à-ÿ]+|[\u3400-\u9fff]/g) || []);
 }
@@ -225,9 +303,13 @@ module.exports = {
   SOURCE_REFERENCE_PATTERNS,
   CITATION_PATTERNS,
   RESIDUE_PATTERNS,
+  STABILITY_PATTERNS,
   formatQuestion,
   formatAnswer,
   sanitizeAnswer,
+  normalizeMathDelimiters,
+  explicitSubject,
+  checkStability,
   checkResidue,
   sentenceComplete,
   leakage,

@@ -184,7 +184,21 @@ async function handleApi(req, res, pathname, body) {
     if (req.method === "GET") return sendJson(res, 200, { ok: true, settings: state.settings });
     const s = body.settings && typeof body.settings === "object" ? body.settings : null;
     if (!s) return sendJson(res, 400, { error: "缺少 settings" });
-    state.settings = sanitizeSettings(s);
+    // 前端目前只提交 primary 模型；保留本地已有 judge 配置（含 API Key）避免被默认值覆盖。
+    const prev = state.settings || {};
+    const prevModels = prev.models || {};
+    const incomingModels = s.models || {};
+    const merged = {
+      ...prev,
+      ...s,
+      options: { ...(prev.options || {}), ...(s.options || {}) },
+      llm: { ...(prev.llm || {}), ...(s.llm || {}) },
+      models: {
+        primary: { ...(prevModels.primary || {}), ...(incomingModels.primary || {}) },
+        judge: incomingModels.judge ? { ...(prevModels.judge || {}), ...incomingModels.judge } : { ...(prevModels.judge || {}) },
+      },
+    };
+    state.settings = sanitizeSettings(merged);
     saveState(state);
     return sendJson(res, 200, { ok: true, settings: state.settings });
   }
@@ -303,6 +317,37 @@ async function handleApi(req, res, pathname, body) {
     }
   }
 
+  if (pathname === "/api/models") {
+    try {
+      const settings = sanitizeSettings({ ...state.settings, ...(body.settings || {}) });
+      const provider = (settings.models && settings.models.primary && settings.models.primary.provider) || "";
+      const entry = MODEL_PROVIDERS.find((p) => p.id === provider) || null;
+      const base = {
+        ...(entry || {}),
+        endpoint: (settings.models && settings.models.primary && settings.models.primary.endpoint) || (entry && entry.endpoint) || "",
+        provider,
+      };
+      const tmpCfg = { ...settings, models: { ...settings.models, primary: { ...settings.models.primary, ...base } } };
+      const cfg = resolveLlmConfig(tmpCfg);
+      const list = await llmClient.listModels(cfg.generator);
+      const opencode = /opencode/i.test(provider) || llmClient.isOpenCodeEndpoint(cfg.generator.endpoint);
+      const details = list.details || [];
+      const deepseek = opencode ? llmClient.selectLatestDeepSeekModel(details) : { ok: false, modelId: "", candidates: [] };
+      return sendJson(res, 200, {
+        ok: list.ok,
+        provider,
+        models: opencode ? (list.models || []).filter((x) => /deepseek/i.test(x)) : list.models || [],
+        details: details.filter((d) => !opencode || /deepseek/i.test(`${d.id} ${d.name} ${d.family}`)),
+        latest_deepseek: deepseek.modelId || "",
+        deepseek_candidates: deepseek.candidates || [],
+        detail: list.detail,
+        deepseek_only: opencode,
+      });
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message });
+    }
+  }
+
   if (pathname === "/api/llm-test") {
     try {
       const settings = sanitizeSettings({ ...state.settings, ...(body.settings || {}) });
@@ -310,7 +355,16 @@ async function handleApi(req, res, pathname, body) {
       if (!cfg.generator || !cfg.generator.endpoint) return sendJson(res, 400, { ok: false, error: "未配置模型接口地址" });
       const models = await llmClient.listModels(cfg.generator);
       const test = await llmClient.testModel(cfg.generator);
-      return sendJson(res, 200, { ok: true, test, models: models.models || [], models_detail: models.detail });
+      const opencode = /opencode/i.test(String(cfg.generator.provider || "")) || llmClient.isOpenCodeEndpoint(cfg.generator.endpoint);
+      const deepseek = opencode ? llmClient.selectLatestDeepSeekModel(models.details || models.models || []) : { ok: false, modelId: "", candidates: [] };
+      const filtered = opencode ? (models.models || []).filter((x) => /deepseek/i.test(x)) : models.models || [];
+      return sendJson(res, 200, {
+        ok: true,
+        test,
+        models: filtered,
+        models_detail: models.detail,
+        deepseek: deepseek.modelId ? deepseek : null,
+      });
     } catch (e) {
       return sendJson(res, 400, { ok: false, error: e.message });
     }

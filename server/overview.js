@@ -339,9 +339,11 @@ function renderSourceBlock(block, paragraphColors) {
 
 function renderQaCard(row, color, index) {
   const label = row.label || (row.source && row.source.source_field) || "qa";
+  const src = (row && row.source) || {};
+  const tags = [label, src.knowledge_type || "", src.time_sensitivity || ""].filter(Boolean).join(" · ");
   return (
     `<div${qaStyle(color)}>` +
-    `<div style="font-size:11px; color:#666; margin-bottom:2px;">#${index} · ${escapeHtml(label)}</div>` +
+    `<div style="font-size:11px; color:#666; margin-bottom:2px;">#${index} · ${escapeHtml(tags)}</div>` +
     `<div style="font-weight:700; margin-bottom:4px;">Q: ${escapeHtml(row.question || "")}</div>` +
     `<div><strong>A:</strong> ${mdToHtml(row.answer || "")}</div>` +
     `</div>`
@@ -415,6 +417,20 @@ function renderRejectedPanel(entry) {
   );
 }
 
+function renderReviewNeededPanel(entry) {
+  const list = Array.isArray(entry && entry.review_needed) ? entry.review_needed : [];
+  if (!list.length) return "";
+  const items = list
+    .map((r) => `<li><strong>${escapeHtml(r.reason || "review_needed")}</strong><div style="color:#555; margin-top:2px;">${escapeHtml(String(r.text || "").slice(0, 240))}</div></li>`)
+    .join("");
+  return (
+    `<details style="margin:0 0 18px; font-size:13px;">` +
+    `<summary style="cursor:pointer; color:#1d4f91;">需人工判定 / 规则冲突（${list.length}）</summary>` +
+    `<ul style="margin:6px 0 0 18px; padding-left:6px;">${items}</ul>` +
+    `</details>\n`
+  );
+}
+
 function renderEntryUnit(unit, colorState, ctx) {
   const { left, right } = renderUnit(unit, colorState);
   const title = unit.entry.title || unit.entryKey;
@@ -427,11 +443,16 @@ function renderEntryUnit(unit, colorState, ctx) {
       : firstRowSource.generator === "rules-fallback"
         ? "规则回退"
         : "确定性规则";
+  const domain = unit.entry.domain;
+  const domainLabel = domain ? `领域 ${domain.score}/3 ${domain.level}` : "";
+  const aliasesLabel = Array.isArray(unit.entry.aliases) && unit.entry.aliases.length ? `别名 ${unit.entry.aliases.join("；")}` : "";
   const meta = [
     unit.entry.language ? `语言 ${unit.entry.language}` : "",
     unit.entry.relFile ? `源文件 ${unit.entry.relFile}` : "",
     unit.entry.source && unit.entry.source.url ? `页面 ${unit.entry.source.url}` : "",
     unit.entry.source && unit.entry.source.revid ? `revid ${unit.entry.source.revid}` : "",
+    domainLabel,
+    aliasesLabel,
     generatorLabel,
     `${unit.rows.length} QA`,
   ]
@@ -439,6 +460,7 @@ function renderEntryUnit(unit, colorState, ctx) {
     .map((x) => escapeHtml(x))
     .join(" · ");
   const rejectedPanel = unit.entryPart === 1 ? renderRejectedPanel(unit.entry) : "";
+  const reviewPanel = unit.entryPart === 1 ? renderReviewNeededPanel(unit.entry) : "";
   return (
     `<a id="${anchor}"></a>\n` +
     `### ${escapeHtml(title)}${escapeHtml(partLabel)}\n\n` +
@@ -451,6 +473,7 @@ function renderEntryUnit(unit, colorState, ctx) {
     `<td style="width:50%; vertical-align:top; border-right:1px solid #c8c8c8; padding:8px 14px 0 0; overflow-wrap:anywhere;">${left || '<div style="color:#999;">（无源文本）</div>'}</td>` +
     `<td style="width:50%; vertical-align:top; padding:8px 0 0 14px; overflow-wrap:anywhere;">${right || '<div style="color:#999;">（无 QA）</div>'}</td>` +
     `</tr>\n</table>\n` +
+    reviewPanel +
     rejectedPanel
   );
 }

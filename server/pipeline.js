@@ -176,9 +176,82 @@ function publicLlmConfig(llm) {
     concurrency: llm.concurrency,
     verify: !!llm.verify,
     fallbackToRules: llm.fallbackToRules !== false,
+    maxItemsPerParagraph: llm.maxItemsPerParagraph || 3,
     generator: stripModelConfig(llm.generator),
     judge: llm.verify ? stripModelConfig(llm.judge) : null,
   };
+}
+
+function normalizeRejectReason(reason) {
+  const r = String(reason || "unknown");
+  if (/^llm_not_answerable/.test(r)) return "llm_not_answerable";
+  if (/^math_lost/.test(r)) return "math_lost";
+  if (/^llm_time_sensitivity/.test(r)) return "time_sensitivity";
+  if (/^llm_stability/.test(r)) {
+    if (/relative_time/.test(r)) return "stability_relative_time";
+    if (/specific_year/.test(r)) return "stability_specific_year";
+    if (/organization_actor/.test(r)) return "stability_organization_actor";
+    if (/news_or_report/.test(r)) return "stability_news_or_report";
+    if (/education_or_lesson/.test(r)) return "stability_education_or_lesson";
+    return "stability_other";
+  }
+  if (/^llm_judge_not_timeless/.test(r)) return "judge_timeless";
+  if (/^llm_judge_trivial/.test(r)) return "judge_trivial";
+  if (/^llm_judge_unfaithful/.test(r)) return "judge_unfaithful";
+  if (/^llm_judge_not_self_contained/.test(r)) return "judge_self_contained";
+  if (/^llm_judge_not_answerable/.test(r)) return "judge_answerable";
+  if (/^llm_judge/.test(r)) return "judge_other";
+  if (/^llm_evidence/.test(r)) return "evidence";
+  if (/^llm_leakage/.test(r)) return "leakage";
+  if (/^llm_invalid_json/.test(r)) return "invalid_json";
+  if (/^llm_error/.test(r)) return "llm_error";
+  if (/^llm_tautology/.test(r)) return "tautology";
+  if (/^llm_answer_pronoun/.test(r)) return "pronoun_subject";
+  if (/^llm_answer_sentence/.test(r)) return "sentence_incomplete";
+  if (/^llm_question_format/.test(r)) return "question_format";
+  if (/^llm_question_residue/.test(r)) return "residue";
+  if (/^llm_answer_format/.test(r)) return "answer_format";
+  if (/^llm_answer_residue/.test(r)) return "residue";
+  if (/^formatCheck|^answerFormatCheck|^leakageCheck/.test(r)) return "format_or_leakage";
+  if (/^llm_gate_rejected/.test(r)) return "gate_other";
+  return r.split(":")[0].trim() || "other";
+}
+
+function summarizeRejections(list) {
+  const counts = {};
+  for (const item of list || []) {
+    const key = normalizeRejectReason(item && item.reason);
+    counts[key] = (counts[key] || 0) + 1;
+  }
+  return counts;
+}
+
+function summarizeLabels(rows, field) {
+  const counts = {};
+  const snake = String(field || "").replace(/[A-Z]/g, (m) => "_" + m.toLowerCase());
+  for (const r of rows || []) {
+    const src = r && r.source ? r.source : {};
+    const v = src[field] || src[snake] || null;
+    if (v) counts[v] = (counts[v] || 0) + 1;
+  }
+  return counts;
+}
+
+function collectReviewNeeded(item, rows) {
+  const list = [];
+  for (const r of item.rejected || []) {
+    const reason = String((r && r.reason) || "");
+    // Only stability/judge flags about organizations, member states, or reports are
+    // rule-conflict candidates (e.g. institution is itself the article subject).
+    // Do not treat free-text "not answerable" explanations as conflicts.
+    const isOrgConflict =
+      /^llm_stability:.*(?:organization_actor|news_or_report)/.test(reason) ||
+      /^llm_judge_not_timeless:.*(?:organization|institution|member\s*state|annual\s*report|机构|组织|成员)/i.test(reason);
+    if (isOrgConflict) {
+      list.push({ type: "organization_or_entity", reason, text: String((r && r.text) || "").slice(0, 160) });
+    }
+  }
+  return list.slice(0, 20);
 }
 
 function defaultOptions() {
@@ -195,6 +268,9 @@ function defaultOptions() {
     maxAnswerChars: 3000,
     maxQaPerArticle: 0,
     questionLanguage: "auto",
+    maxParagraphChars: 1000,
+    minDomainScore: 2,
+    deadline: "",
   };
 }
 
@@ -226,6 +302,8 @@ function readEntry(input, fileName, manifestByPath, options) {
     rows,
     blocks: extractSourceBlocks(md),
     source: result.source,
+    aliases: result.aliases || [],
+    domain: result.domain || null,
     stats: result.stats,
     rejected: result.rejectedParagraphs || [],
     llm: result.llm || null,
@@ -264,6 +342,8 @@ async function readEntryAsync(input, fileName, manifestByPath, options, llmConfi
     rows,
     blocks: extractSourceBlocks(md),
     source: result.source,
+    aliases: result.aliases || [],
+    domain: result.domain || null,
     stats: result.stats,
     rejected: result.rejectedParagraphs || [],
     llm: result.llm || null,
@@ -283,6 +363,8 @@ function analyzeEntry(input, fileName, manifestByPath, options) {
     qaKinds: e.stats,
     skipReasons: e.skipReasons,
     rejectedCount: (e.rejected || []).length,
+    domain: e.domain || null,
+    aliases: e.aliases || [],
   };
 }
 
@@ -331,6 +413,8 @@ async function previewEntry({ inputRoot, fileName, options, llm = null }) {
     skipReasons: e.skipReasons,
     rejectedParagraphs: e.rejected,
     llm: e.llm,
+    aliases: e.aliases || [],
+    domain: e.domain || null,
     qas: e.qas,
   };
 }
@@ -371,6 +455,7 @@ async function processInput({
   writeOverview = true,
   llm = null,
   files: selectedFiles = null,
+  entryConcurrency = 1,
   log = () => {},
   onProgress = () => {},
 } = {}) {
@@ -414,15 +499,142 @@ async function processInput({
   }
   log(`条目总数 ${files.length}，本次处理 ${chosen.length} 条${Array.isArray(selectedFiles) && selectedFiles.length ? "（按指定条目）" : limit > 0 ? `（前 ${limit} 条，按文件名排序）` : "（全部）"}`);
 
-  for (let i = 0; i < chosen.length; i++) {
+  const entryWorkers = Math.max(1, Math.min(32, Math.floor(Number(entryConcurrency) || 1)));
+  const entryResults = new Array(chosen.length);
+  let nextEntry = 0;
+  async function processOneEntry(i) {
     const f = chosen[i];
     const stem = safeFileStem(f);
     const qaFile = path.join(outDir, stem + "-qa.jsonl");
-    let item;
+    let entryRec = null;
+    let overviewRec = null;
+    let rows = [];
     try {
-      item = await readEntryAsync(input, f, map, opts, llm);
+      // Resume fast-path: when not overwriting, reuse an existing non-empty QA file
+      // without re-running the LLM (saves tokens/time on restarts).
+      if (!overwrite && isFile(qaFile)) {
+        const existingRows = readJsonlIfExists(qaFile);
+        if (existingRows.length) {
+          const det = readEntry(input, f, map, opts);
+          rows = existingRows;
+          log(`↷ ${f} → ${rows.length} QA（已存在，跳过覆盖）`);
+          entryRec = {
+            title: det.title,
+            source_file: f,
+            rel_file: det.relFile,
+            qa_file: path.basename(qaFile),
+            qa_count: rows.length,
+            language: det.language,
+            question_language: det.questionLanguage,
+            source_url: det.source.url || "",
+            revid: det.source.revid || null,
+            skip_reasons: [],
+            qa_kinds: det.stats,
+            domain: det.domain || null,
+            aliases: det.aliases || [],
+            generator: (rows[0] && rows[0].source && rows[0].source.generator) || (llm && llm.enabled ? "llm" : "rules"),
+            rejected_count: 0,
+            rejection_reasons: {},
+            qa_labels: summarizeLabels(rows, "knowledgeType"),
+            review_needed: collectReviewNeeded([], rows),
+            rejected_paragraphs: [],
+            llm: null,
+            resumed: true,
+          };
+          overviewRec = {
+            title: det.title,
+            language: det.language,
+            relFile: det.relFile,
+            file: f,
+            source: det.source,
+            rows,
+            blocks: det.blocks || [],
+            skipReasons: [],
+            rejected: [],
+            stats: det.stats,
+            llm: null,
+            domain: det.domain || null,
+            aliases: det.aliases || [],
+            rejection_reasons: {},
+            review_needed: collectReviewNeeded([], rows),
+          };
+          return { entryRec, overviewRec, qaCount: rows.length, file: f };
+        }
+      }
+      const item = await readEntryAsync(input, f, map, opts, llm);
+      rows = item.rows;
+      const existed = isFile(qaFile);
+      let skipExisting = false;
+      if (rows.length && existed && !overwrite) {
+        const existingRows = readJsonlIfExists(qaFile);
+        if (existingRows.length) {
+          rows = existingRows;
+          skipExisting = true;
+        }
+      }
+      if (rows.length) {
+        if (!skipExisting) writeJsonl(qaFile, rows);
+        log(`${skipExisting ? "↷" : "✔"} ${f} → ${rows.length} QA${skipExisting ? "（已存在，跳过覆盖）" : `：${path.basename(qaFile)}`}`);
+      } else {
+        if (existed && overwrite) {
+          try {
+            fs.unlinkSync(qaFile);
+          } catch {
+            /* ignore */
+          }
+        }
+        log(`○ ${f} → 0 QA，跳过（${item.skipReasons.join(", ") || "no_extractable_content"}）`);
+      }
+      if ((item.rejected || []).length) {
+        log(`↯ ${f}: ${item.rejected.length} 个段落被拒/跳过（见 overview 与 manifest）`);
+      }
+      entryRec = {
+        title: item.title,
+        source_file: f,
+        rel_file: item.relFile,
+        qa_file: rows.length ? path.basename(qaFile) : null,
+        qa_count: rows.length,
+        language: item.language,
+        question_language: item.questionLanguage,
+        source_url: item.source.url || "",
+        revid: item.source.revid || null,
+        skip_reasons: item.skipReasons || [],
+        qa_kinds: item.stats,
+        domain: item.domain || null,
+        aliases: item.aliases || [],
+        generator: (rows[0] && rows[0].source && rows[0].source.generator) || (llm && llm.enabled ? "llm" : "rules"),
+        rejected_count: (item.rejected || []).length,
+        rejection_reasons: summarizeRejections(item.rejected || []),
+        qa_labels: summarizeLabels(rows, "knowledgeType"),
+        review_needed: collectReviewNeeded(item, rows),
+        rejected_paragraphs: (item.rejected || []).map((r) => ({
+          section: r.section || "",
+          block_id: r.block_id || "",
+          paragraph_index: r.paragraph_index != null ? r.paragraph_index : null,
+          reason: r.reason || "",
+          text: String(r.text || "").slice(0, 200),
+        })),
+        llm: item.llm || null,
+      };
+      overviewRec = {
+        title: item.title,
+        language: item.language,
+        relFile: item.relFile,
+        file: f,
+        source: item.source,
+        rows,
+        blocks: item.blocks || [],
+        skipReasons: item.skipReasons || [],
+        rejected: item.rejected || [],
+        stats: item.stats,
+        llm: item.llm || null,
+        domain: item.domain || null,
+        aliases: item.aliases || [],
+        rejection_reasons: summarizeRejections(item.rejected || []),
+        review_needed: collectReviewNeeded(item, rows),
+      };
     } catch (e) {
-      entries.push({
+      entryRec = {
         title: f.replace(/\.md$/i, ""),
         source_file: f,
         rel_file: path.relative(input.wikiRoot, path.join(input.markdownDir, f)).split(path.sep).join("/"),
@@ -431,83 +643,31 @@ async function processInput({
         language: "",
         skip_reasons: ["parse_error:" + e.message],
         error: e.message,
-      });
+      };
       log(`✗ ${f}: ${e.message}`);
-      onProgress({ i: i + 1, total: chosen.length, file: f, qaCount: 0 });
+    }
+    return { entryRec, overviewRec, qaCount: rows.length, file: f };
+  }
+  async function entryWorker() {
+    while (true) {
+      const idx = nextEntry++;
+      if (idx >= chosen.length) break;
+      entryResults[idx] = await processOneEntry(idx);
+      onProgress({ i: idx + 1, total: chosen.length, file: chosen[idx], qaCount: entryResults[idx].qaCount });
       await new Promise((r) => setImmediate(r));
-      continue;
     }
-
-    let rows = item.rows;
-    let existed = isFile(qaFile);
-    let skipExisting = false;
-    if (rows.length && existed && !overwrite) {
-      // 默认续跑：不覆盖已有结果；读取已有行用于合并/manifest。
-      const existingRows = readJsonlIfExists(qaFile);
-      if (existingRows.length) {
-        rows = existingRows;
-        skipExisting = true;
-      }
+  }
+  await Promise.all(Array.from({ length: Math.min(entryWorkers, chosen.length || 1) }, () => entryWorker()));
+  for (let i = 0; i < chosen.length; i++) {
+    const res = entryResults[i];
+    if (!res) continue;
+    if (res.entryRec) entries.push(res.entryRec);
+    if (res.overviewRec) overviewEntries.push(res.overviewRec);
+    if (res.overviewRec && Array.isArray(res.overviewRec.rows)) {
+      allRows.push(...res.overviewRec.rows);
+      if (res.overviewRec.rows.length) qaFiles++;
+      qaTotal += res.overviewRec.rows.length;
     }
-    if (rows.length) {
-      if (!skipExisting) writeJsonl(qaFile, rows);
-      qaFiles++;
-      qaTotal += rows.length;
-      allRows.push(...rows);
-      log(`${skipExisting ? "↷" : "✔"} ${f} → ${rows.length} QA${skipExisting ? "（已存在，跳过覆盖）" : `：${path.basename(qaFile)}`}`);
-    } else {
-      // 0 QA：不写空文件；overwrite 且旧文件存在时清除陈旧产物
-      if (existed && overwrite) {
-        try {
-          fs.unlinkSync(qaFile);
-        } catch {
-          /* ignore */
-        }
-      }
-      log(`○ ${f} → 0 QA，跳过（${item.skipReasons.join(", ") || "no_extractable_content"}）`);
-    }
-    if ((item.rejected || []).length) {
-      log(`↯ ${f}: ${item.rejected.length} 个段落被拒/跳过（见 overview 与 manifest）`);
-    }
-
-    entries.push({
-      title: item.title,
-      source_file: f,
-      rel_file: item.relFile,
-      qa_file: rows.length ? path.basename(qaFile) : null,
-      qa_count: rows.length,
-      language: item.language,
-      question_language: item.questionLanguage,
-      source_url: item.source.url || "",
-      revid: item.source.revid || null,
-      skip_reasons: item.skipReasons || [],
-      qa_kinds: item.stats,
-      generator: (rows[0] && rows[0].source && rows[0].source.generator) || (llm && llm.enabled ? "llm" : "rules"),
-      rejected_count: (item.rejected || []).length,
-      rejected_paragraphs: (item.rejected || []).map((r) => ({
-        section: r.section || "",
-        block_id: r.block_id || "",
-        paragraph_index: r.paragraph_index != null ? r.paragraph_index : null,
-        reason: r.reason || "",
-        text: String(r.text || "").slice(0, 200),
-      })),
-      llm: item.llm || null,
-    });
-    overviewEntries.push({
-      title: item.title,
-      language: item.language,
-      relFile: item.relFile,
-      file: f,
-      source: item.source,
-      rows,
-      blocks: item.blocks || [],
-      skipReasons: item.skipReasons || [],
-      rejected: item.rejected || [],
-      stats: item.stats,
-      llm: item.llm || null,
-    });
-    onProgress({ i: i + 1, total: chosen.length, file: f, qaCount: rows.length });
-    await new Promise((r) => setImmediate(r));
   }
 
   let combinedPath = null;
@@ -560,6 +720,14 @@ async function processInput({
     processed_files: chosen.length,
     qa_files: qaFiles,
     qa_total: qaTotal,
+    rejection_reason_counts: summarizeRejections(entries.flatMap((e) => e.rejected_paragraphs || [])),
+    domain_counts: entries.reduce((acc, e) => {
+      const k = e.domain ? `${e.domain.score}:${e.domain.level}` : "unknown";
+      acc[k] = (acc[k] || 0) + 1;
+      return acc;
+    }, {}),
+    knowledge_type_counts: summarizeLabels(allRows, "knowledgeType"),
+    time_sensitivity_counts: summarizeLabels(allRows, "timeSensitivity"),
     combined_file: combinedPath ? path.basename(combinedPath) : null,
     overview,
     entries,
@@ -623,6 +791,10 @@ function generateOverviews({ inputRoot, outputDir = "", log = () => {} } = {}) {
       rejected: e.rejected_paragraphs || [],
       stats: e.qa_kinds || {},
       llm: e.llm || null,
+      domain: e.domain || null,
+      aliases: e.aliases || [],
+      rejection_reasons: e.rejection_reasons || {},
+      review_needed: e.review_needed || [],
     };
   });
   const collection = /costal|coastal/i.test(path.basename(input.wikiRoot)) ? "Coastal Wiki" : path.basename(input.wikiRoot);
