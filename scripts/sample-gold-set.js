@@ -172,7 +172,7 @@ function main() {
   }
   if (!isDir(root)) throw new Error("回归输出目录不存在: " + root);
   const target = Math.max(1, Math.floor(Number(a.target) || DEFAULT_TARGET));
-  const report = readJson(path.join(root, "regression-manifest.json"));
+  const report = readJson(path.join(root, "all-wikis-manifest.json")) || readJson(path.join(root, "regression-manifest.json"));
   const collections = [];
   if (report && Array.isArray(report.collections)) {
     for (const c of report.collections) {

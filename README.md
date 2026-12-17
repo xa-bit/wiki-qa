@@ -81,7 +81,8 @@ npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只�
 - CLI 默认读取 `state.json` 的模型配置（便于回归复现）；`--no-llm` 强制确定性基线。提取参数支持 `--entry-concurrency`、`--min-domain`、`--max-paragraph`、`--deadline` 等。
 - Web UI 提供 LLM 开关、供应商/endpoint/API Key/模型/温度/max tokens/并发、judge 复核开关与「扫描模型」「测试模型」按钮。
 - **OpenCode Go 适配**：供应商 `opencode-go`，endpoint `https://opencode.ai/inference/go/openai/v1`（OpenAI 兼容）；只选择 DeepSeek 模型，默认 `deepseek-v4.1-flash`；「扫描模型」调用 `POST /api/models` 过滤 DeepSeek 并按发布日期选出最新版本；`server/llm.js` 自动附加 OpenCode 网关要求的 `x-opencode-session` 请求头；`reasoningId: "thinking:disabled"` 可关闭推理段以降低延迟。
-- **全量运行**：`npm run extract:all` / `node scripts/run-all-wikis.js`（遍历除 Scholarpedia 外的所有非空集合，默认续跑已有 QA 文件；`--overwrite` 强制重跑；`--concurrency` 单条目并发、`--entry-concurrency` 条目级并发）。
+- **全量运行**：`npm run extract:all` / `node scripts/run-all-wikis.js`（遍历除 Scholarpedia 外的所有非空集合，默认续跑已有 QA 文件；`--overwrite` 强制重跑；`--concurrency` 单条目并发、`--entry-concurrency` 条目级并发；`--parallel` 集合级并行；`--exclude "集合A,集合B"` 排除集合；`--only` 只跑指定集合）。
+- **整理已有输出**：`npm run consolidate` / `node scripts/consolidate-outputs.js`（不调用 LLM，从现有 `<条目>-qa.jsonl` 重建每集合 `qa-all.jsonl`、`manifest.json`、`overview*.md`，并生成 `/Users/xsc/d/try/wiki/SUMMARY.md` 与 `all-wikis-manifest.json`；部分完成集合标记 `partial: true` 与 `pending_files`，已完成集合直接复用完整 manifest）。
 
 ### LLM 生成流程与确定性门禁
 

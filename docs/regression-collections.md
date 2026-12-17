@@ -32,9 +32,23 @@
 - Scholarpedia 不在任务列表、不处理、不进入聚合 overview。
 - `Encyclopedia of Atmospheric Sciences` 与 `Encyclopedia of Ocean Sciences` 仍为空目录（0 文件），无数据可处理，自动跳过。
 
-## 全量执行（in progress / 详见 all-wikis-manifest.json）
+## 全量执行（已暂停并整理，续跑未完成）
 
-- 命令：`node scripts/run-all-wikis.js --parallel --concurrency 4 --entry-concurrency 8`
-- 输出：`/Users/xsc/d/try/wiki/<集合>/qa/`（6 个非空集合全量条目）；运行记录：`/Users/xsc/d/try/wiki/all-wikis-manifest.json`
-- 模型：OpenCode Go `deepseek-v4.1-flash`（`reasoningId: "thinking:disabled"` 降低延迟）；judge 同模型、`maxItemsPerParagraph=3`、`minDomainScore=2`。
-- 全量运行采用：429/5xx 指数退避 + `Retry-After` 重试、条目级续跑（已有非空 `*-qa.jsonl` 默认跳过不重复调用 LLM）。
+- 执行命令：`node scripts/run-all-wikis.js --parallel --concurrency 4 --entry-concurrency 8`（续跑时 `--exclude "NOAA Resource Collections"` 或直接运行，已有非空 QA 文件会自动跳过）
+- 模型：OpenCode Go `deepseek-v4.1-flash`（`reasoningId: "thinking:disabled"` 降低延迟）；judge 同模型、`maxItemsPerParagraph=3`、`minDomainScore=2`；`verify=true`。
+- 可靠性：429/5xx 指数退避 + `Retry-After` 重试（`server/llm.js`）；条目级续跑（已有非空 `*-qa.jsonl` 跳过不重复调用 LLM）。
+- 当前进度（已暂停；`all-wikis-manifest.json` 为整理后快照，`partial: true` 表示未跑完）：
+
+| 集合 | 已处理/总条目 | QA 文件 | QA 条数 | 状态 |
+|---|---:|---:|---:|---|
+| AMS Glossary of Meteorology | 2381/2630 | 1818 | 3765 | ⏸ 部分完成 |
+| COMET MetEd | 311/311 | 180 | 289 | ✅ 完成 |
+| NOAA JetStream | 134/134 | 125 | 1945 | ✅ 完成 |
+| NOAA Resource Collections | 28/28 | 27 | 384 | ✅ 完成 |
+| costal wiki | 240/1829 | 195 | 2657 | ⏸ 部分完成 |
+| 中文维基百科 | 215/714 | 168 | 2623 | ⏸ 部分完成 |
+| **合计** | **3309/5646** | **2513** | **11663** | 待处理 2337 条目 |
+
+- 整理命令：`node scripts/consolidate-outputs.js`（不调用 LLM，重建每集合 `qa-all.jsonl` / `manifest.json` / `overview*.md`，写出 `/Users/xsc/d/try/wiki/SUMMARY.md` 与 `all-wikis-manifest.json`；同时生成 100 条金标候选 `gold-set/gold-set.jsonl`）。
+- 旧一轮 14 条目回归归档：`/Users/xsc/d/try/wiki/overview-regression-round3.md` 与 `regression-manifest-round3.json`；每集合旧的 5 条抽样输出保留在 `<集合>/qa-sample-5entries/`。
+- 所有已生成 QA 均为 `generator=llm`、`model_id=deepseek-v4.1-flash`、`time_sensitivity=stable`，无坏行、无规则回退。

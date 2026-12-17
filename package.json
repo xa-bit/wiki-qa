@@ -11,7 +11,8 @@
     "regress": "node scripts/regress-first10.js",
     "regress:collections": "node scripts/regress-collections.js",
     "gold": "node scripts/sample-gold-set.js",
-    "extract:all": "node scripts/run-all-wikis.js"
+    "extract:all": "node scripts/run-all-wikis.js",
+    "consolidate": "node scripts/consolidate-outputs.js"
   },
   "license": "MIT"
 }
