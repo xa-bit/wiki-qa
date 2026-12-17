@@ -403,8 +403,8 @@ async function outputTests() {
   check("写 overview 分部", r.overview && r.overview.part_count >= 1 && fs.existsSync(path.join(expected, r.overview.parts[0])), JSON.stringify(r.overview));
   const ovIndex = fs.existsSync(path.join(expected, "overview.md")) ? fs.readFileSync(path.join(expected, "overview.md"), "utf8") : "";
   const ovPart = r.overview && r.overview.parts[0] && fs.existsSync(path.join(expected, r.overview.parts[0])) ? fs.readFileSync(path.join(expected, r.overview.parts[0]), "utf8") : "";
-  check("overview 索引列出 0 QA 条目", ovIndex.includes("0 QA / 跳过条目") && ovIndex.includes("Temp Main Page"), ovIndex.slice(0, 500));
-  check("overview 双栏 + 高亮阴影", ovPart.includes('width:50%') && ovPart.includes("源条目（清理后的有用信息）") && ovPart.includes("生成的 QA") && ovPart.includes("box-shadow:0 0 0 2px"));
+  check("overview 索引列出 0 QA 条目", ovIndex.includes("0 QA / skipped entries") && ovIndex.includes("Temp Main Page"), ovIndex.slice(0, 500));
+  check("overview 双栏 + 高亮阴影", ovPart.includes('width:50%') && ovPart.includes("Source article (cleaned useful content)") && ovPart.includes("Generated QA") && ovPart.includes("box-shadow:0 0 0 2px"));
   check("overview 左右内容对应", ovPart.includes("Definition of Synthetic climate") && ovPart.includes("Q: What is Synthetic climate?"));
   const rows = pipeline.readJsonlIfExists(path.join(expected, "qa-all.jsonl"));
   check("qa-all 行数一致", rows.length === r.qaTotal && rows.length > 0, JSON.stringify({ rows: rows.length, total: r.qaTotal }));
@@ -650,7 +650,7 @@ async function realTests() {
   const ovIdx = fs.readFileSync(path.join(tmp, "overview.md"), "utf8");
   check(
     "真实：overview 索引列出 0 QA 跳过条目及原因",
-    ovIdx.includes("0 QA / 跳过条目") && ovIdx.includes("3,3'-(ureylenedimethylene)bis") && ovIdx.includes("domain_filtered:score_0_below_2"),
+    ovIdx.includes("0 QA / skipped entries") && ovIdx.includes("3,3'-(ureylenedimethylene)bis") && ovIdx.includes("domain_filtered:score_0_below_2"),
     ovIdx.slice(-500)
   );
   check("真实：manifest 记录 overview", (() => { const m = JSON.parse(fs.readFileSync(path.join(tmp, "manifest.json"), "utf8")); return m.overview && m.overview.index === "overview.md" && m.overview.part_count === 1; })());

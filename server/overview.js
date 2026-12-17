@@ -6,7 +6,7 @@
  * 设计目标（对齐 chunks-knowledge-groups / chunks-q-factual 的 overview 约定）：
  *   - 左栏：该 wiki 条目清理后的完整有用信息（Definition 定义框 + 导言 + 正文章节）；
  *           References / See also / Related articles / 作者框 / 图注 / 公式表等噪声不进入。
- *   - 右栏：该条目生成的 QA。
+ *   - 右栏：该条目Generated QA。
  *   - 每个 QA 对应的源段落与 QA 卡片使用同一种高亮色/阴影；颜色按段落在分部内交替循环 8 色。
  *   - 每个 overview 分部的承载能力受限：最多 30 个 wiki 条目、源+QA 原始文本约 ≤150K 字符。
  *     超过容量的条目/文章会被拆到多个分部，防止预览卡顿。
@@ -20,19 +20,19 @@ const fs = require("fs");
 const path = require("path");
 const { splitParagraphs } = require("./paragraphs");
 
-const MAX_ENTRIES_PER_OVERVIEW = 30; // 比原 10 条放宽 3 倍，减少分部数量
-const MAX_CHARS_PER_OVERVIEW = 150000; // 源 + QA 原始文本预算（原 50K 的 3 倍），减少分部数量便于审阅
+const MAX_ENTRIES_PER_OVERVIEW = 30; // 3x the previous limit of 10 entries, reducing part count
+const MAX_CHARS_PER_OVERVIEW = 150000; // source + QA text budget (3x the previous 50K), reducing part count for review
 
 /** 8 色高亮调色板（与 chunks-knowledge / md-chunks 同源） */
 const PALETTE = [
-  { bg: "#FFF3B0", fg: "#8A6D00", name: "黄" },
-  { bg: "#D9F2D9", fg: "#1E6B3A", name: "绿" },
-  { bg: "#D9E8FB", fg: "#1D4F91", name: "蓝" },
-  { bg: "#F6DCF3", fg: "#8A1F73", name: "紫" },
-  { bg: "#FFE3CC", fg: "#A34A00", name: "橙" },
-  { bg: "#D6F0F0", fg: "#0E6B6B", name: "青" },
-  { bg: "#F0E6D6", fg: "#7A4A1F", name: "棕" },
-  { bg: "#E3E3F0", fg: "#3D3D8F", name: "灰蓝" },
+  { bg: "#FFF3B0", fg: "#8A6D00", name: "yellow" },
+  { bg: "#D9F2D9", fg: "#1E6B3A", name: "green" },
+  { bg: "#D9E8FB", fg: "#1D4F91", name: "blue" },
+  { bg: "#F6DCF3", fg: "#8A1F73", name: "purple" },
+  { bg: "#FFE3CC", fg: "#A34A00", name: "orange" },
+  { bg: "#D6F0F0", fg: "#0E6B6B", name: "teal" },
+  { bg: "#F0E6D6", fg: "#7A4A1F", name: "brown" },
+  { bg: "#E3E3F0", fg: "#3D3D8F", name: "slate" },
 ];
 const colorOf = (i) => PALETTE[((i % PALETTE.length) + PALETTE.length) % PALETTE.length];
 
@@ -173,13 +173,13 @@ function mapRowsToBlocks(rows, sourceBlocks) {
   }
   if (unmapped.length) {
     const pseudo = blocks.find((b) => b.id === "__unmapped");
-    const b = pseudo || { id: "__unmapped", kind: "unmapped", heading: "（未能定位到源片段）", text: "", path: [] };
+    const b = pseudo || { id: "__unmapped", kind: "unmapped", heading: "(source block not located)", text: "", path: [] };
     if (!pseudo) blocks.push(b);
     rowsByBlock.set(b.id, (rowsByBlock.get(b.id) || []).concat(unmapped));
     for (const row of unmapped) rowToBlock.set(row, b.id);
   }
   if (!blocks.length && (rows || []).length) {
-    const b = { id: "__qa_only", kind: "unmapped", heading: "（无可用源片段）", text: "", path: [] };
+    const b = { id: "__qa_only", kind: "unmapped", heading: "(no source block available)", text: "", path: [] };
     blocks = [b];
     rowsByBlock.set(b.id, (rows || []).slice());
     for (const row of rows || []) rowToBlock.set(row, b.id);
@@ -309,7 +309,7 @@ function renderSourceBlock(block, paragraphColors) {
   if (!block) return "";
   if (block.kind === "unmapped") {
     const color = paragraphColors && paragraphColors[0];
-    return `<div${sourceStyle(color || null)}><em>${escapeHtml(block.heading || "（未能定位到源片段）")}</em></div>`;
+    return `<div${sourceStyle(color || null)}><em>${escapeHtml(block.heading || "(source block not located)")}</em></div>`;
   }
   const paragraphs =
     Array.isArray(block.paragraphs) && block.paragraphs.length ? block.paragraphs : splitTextParagraphs(block.text);
@@ -405,13 +405,13 @@ function renderRejectedPanel(entry) {
   if (!rejected.length) return "";
   const items = rejected
     .map((r) => {
-      const where = [r.section || "", r.block_id || "", r.paragraph_index != null ? "段落 " + r.paragraph_index : ""].filter(Boolean).join(" · ");
+      const where = [r.section || "", r.block_id || "", r.paragraph_index != null ? "paragraph " + r.paragraph_index : ""].filter(Boolean).join(" · ");
       return `<li><strong>${escapeHtml(r.reason || "rejected")}</strong>${where ? ` <span style="color:#666;">（${escapeHtml(where)}）</span>` : ""}<div style="color:#555; margin-top:2px;">${escapeHtml(String(r.text || "").slice(0, 240))}</div></li>`;
     })
     .join("");
   return (
     `<details style="margin:0 0 18px; font-size:13px;">` +
-    `<summary style="cursor:pointer; color:#7a4a1f;">被拒 / 跳过段落及原因（${rejected.length}）</summary>` +
+    `<summary style="cursor:pointer; color:#7a4a1f;">Rejected / skipped paragraphs & reasons (${rejected.length})</summary>` +
     `<ul style="margin:6px 0 0 18px; padding-left:6px;">${items}</ul>` +
     `</details>\n`
   );
@@ -425,7 +425,7 @@ function renderReviewNeededPanel(entry) {
     .join("");
   return (
     `<details style="margin:0 0 18px; font-size:13px;">` +
-    `<summary style="cursor:pointer; color:#1d4f91;">需人工判定 / 规则冲突（${list.length}）</summary>` +
+    `<summary style="cursor:pointer; color:#1d4f91;">Needs manual review / rule conflicts (${list.length})</summary>` +
     `<ul style="margin:6px 0 0 18px; padding-left:6px;">${items}</ul>` +
     `</details>\n`
   );
@@ -434,22 +434,22 @@ function renderReviewNeededPanel(entry) {
 function renderEntryUnit(unit, colorState, ctx) {
   const { left, right } = renderUnit(unit, colorState);
   const title = unit.entry.title || unit.entryKey;
-  const partLabel = unit.entryPartCount > 1 ? `（源文第 ${unit.entryPart}/${unit.entryPartCount} 部分）` : "";
+  const partLabel = unit.entryPartCount > 1 ? ` (source part ${unit.entryPart}/${unit.entryPartCount})` : "";
   const anchor = `entry-${ctx.unitIndex}`;
   const firstRowSource = unit.rows && unit.rows[0] && unit.rows[0].source ? unit.rows[0].source : {};
   const generatorLabel =
     firstRowSource.generator === "llm"
       ? `LLM ${firstRowSource.model_id || (unit.entry.llm && unit.entry.llm.model_id) || ""}`.trim()
       : firstRowSource.generator === "rules-fallback"
-        ? "规则回退"
-        : "确定性规则";
+        ? "rules fallback"
+        : "deterministic rules";
   const domain = unit.entry.domain;
-  const domainLabel = domain ? `领域 ${domain.score}/3 ${domain.level}` : "";
-  const aliasesLabel = Array.isArray(unit.entry.aliases) && unit.entry.aliases.length ? `别名 ${unit.entry.aliases.join("；")}` : "";
+  const domainLabel = domain ? `domain ${domain.score}/3 ${domain.level}` : "";
+  const aliasesLabel = Array.isArray(unit.entry.aliases) && unit.entry.aliases.length ? `aliases ${unit.entry.aliases.join("; ")}` : "";
   const meta = [
-    unit.entry.language ? `语言 ${unit.entry.language}` : "",
-    unit.entry.relFile ? `源文件 ${unit.entry.relFile}` : "",
-    unit.entry.source && unit.entry.source.url ? `页面 ${unit.entry.source.url}` : "",
+    unit.entry.language ? `language ${unit.entry.language}` : "",
+    unit.entry.relFile ? `source file ${unit.entry.relFile}` : "",
+    unit.entry.source && unit.entry.source.url ? `page ${unit.entry.source.url}` : "",
     unit.entry.source && unit.entry.source.revid ? `revid ${unit.entry.source.revid}` : "",
     domainLabel,
     aliasesLabel,
@@ -467,11 +467,11 @@ function renderEntryUnit(unit, colorState, ctx) {
     `<div style="font-size:12px; color:#666; margin:2px 0 8px; word-break:break-all;">${meta}</div>\n\n` +
     `<table style="width:100%; border-collapse:collapse; table-layout:fixed; margin:6px 0 18px;">\n` +
     `<thead><tr>` +
-    `<th style="width:50%; text-align:left; font-size:12px; color:#555; padding:4px 14px 6px 0; border-bottom:1px solid #c8c8c8;">源条目（清理后的有用信息）</th>` +
-    `<th style="width:50%; text-align:left; font-size:12px; color:#555; padding:4px 0 6px 14px; border-bottom:1px solid #c8c8c8;">生成的 QA</th>` +
+    `<th style="width:50%; text-align:left; font-size:12px; color:#555; padding:4px 14px 6px 0; border-bottom:1px solid #c8c8c8;">Source article (cleaned useful content)</th>` +
+    `<th style="width:50%; text-align:left; font-size:12px; color:#555; padding:4px 0 6px 14px; border-bottom:1px solid #c8c8c8;">Generated QA</th>` +
     `</tr></thead>\n<tr>` +
-    `<td style="width:50%; vertical-align:top; border-right:1px solid #c8c8c8; padding:8px 14px 0 0; overflow-wrap:anywhere;">${left || '<div style="color:#999;">（无源文本）</div>'}</td>` +
-    `<td style="width:50%; vertical-align:top; padding:8px 0 0 14px; overflow-wrap:anywhere;">${right || '<div style="color:#999;">（无 QA）</div>'}</td>` +
+    `<td style="width:50%; vertical-align:top; border-right:1px solid #c8c8c8; padding:8px 14px 0 0; overflow-wrap:anywhere;">${left || '<div style="color:#999;">(no source text)</div>'}</td>` +
+    `<td style="width:50%; vertical-align:top; padding:8px 0 0 14px; overflow-wrap:anywhere;">${right || '<div style="color:#999;">(no QA)</div>'}</td>` +
     `</tr>\n</table>\n` +
     reviewPanel +
     rejectedPanel
@@ -481,11 +481,11 @@ function renderEntryUnit(unit, colorState, ctx) {
 function renderPart(part, partIndex, parts, ctx) {
   const entries = partEntries(part);
   const qaCount = part.units.reduce((n, u) => n + u.rows.length, 0);
-  const titles = entries.map((e) => `「${e.title}」`).join("、");
-  const nav = ctx.singleFile ? [] : [`[总览索引](overview.md)`];
+  const titles = entries.map((e) => `"${e.title}"`).join(", ");
+  const nav = ctx.singleFile ? [] : [`[Overview index](overview.md)`];
   if (!ctx.singleFile) {
-    if (partIndex > 1) nav.push(`[上一部](overview${partIndex - 1}.md)`);
-    if (partIndex < parts.length) nav.push(`[下一部](overview${partIndex + 1}.md)`);
+    if (partIndex > 1) nav.push(`[Previous part](overview${partIndex - 1}.md)`);
+    if (partIndex < parts.length) nav.push(`[Next part](overview${partIndex + 1}.md)`);
   }
   const colorState = { index: ctx.colorStart || 0 };
   let body = "";
@@ -494,28 +494,28 @@ function renderPart(part, partIndex, parts, ctx) {
     body += "\n";
   }
   const markdown = [
-    `# ${ctx.collection} · wiki-qa QA 审阅总览${ctx.singleFile ? "" : `（第 ${partIndex}/${parts.length} 部）`}`,
+    `# ${ctx.collection} · wiki-qa QA Review Overview${ctx.singleFile ? "" : ` (Part ${partIndex}/${parts.length})`}`,
     "",
-    `> 生成时间：${ctx.generatedAt}  ·  输出：\`qa/\`  ·  ${ctx.entries.length} 个有 QA 的条目 / ${ctx.qaTotal} 个 QA`,
-    `> 本部覆盖 ${entries.length} 个条目（${titles}），共 ${part.units.length} 个源/QA 单元、${qaCount} 个 QA。`,
+    `> Generated: ${ctx.generatedAt}  ·  Output: \`qa/\`  ·  ${ctx.entries.length} entries with QA / ${ctx.qaTotal} QA`,
+    `> This part covers ${entries.length} entries (${titles}), ${part.units.length} source/QA units and ${qaCount} QA.`,
     ctx.singleFile
-      ? `> 单文件聚合模式：本轮全部条目合并在本文件中，不自动拆部（左右对照完整保留）。`
-      : `> 容量约束：每部最多 ${ctx.maxEntries} 个条目、源+QA 约 ≤${ctx.maxChars} 字符；超出时自动拆部，避免预览卡顿。`,
-    ...(nav.length ? [`> 导航：${nav.join(" · ")}`] : []),
+      ? `> Single-file aggregate mode: all entries are merged in this file without splitting (full side-by-side preserved).`
+      : `> Capacity: up to ${ctx.maxEntries} entries per part and ~≤${ctx.maxChars} chars of source + QA; larger sets are split into additional parts to keep preview responsive.`,
+    ...(nav.length ? [`> Navigation: ${nav.join(" · ")}`] : []),
     "",
-    `> 🎨 **高亮说明**：左栏高亮段落 = 该 QA 对应的源段落；右栏同色卡片 = 由该源段落生成的 QA（同一段的分片同色）。颜色按源段落/QA 在分部内交替循环 8 色（黄 · 绿 · 蓝 · 紫 · 橙 · 青 · 棕 · 灰蓝），都用高亮阴影显示。`,
-    `> 📖 **左栏范围**：Definition 定义框 + 导言 + 正文章节；References / See also / Related articles / 作者框 / 图注 / 公式表等噪声已排除。未高亮段落是“保留但未生成 QA”的正文，便于人工判断遗漏。`,
+    `> 🎨 **Highlight guide**: a highlighted paragraph in the left column is the source paragraph for a QA; the QA card with the same color in the right column was generated from that paragraph (chunks from the same paragraph share a color). Colors cycle through 8 shades (yellow · green · blue · purple · orange · teal · brown · slate) with a highlight shadow.`,
+    `> 📖 **Left-column scope**: definition box + lead + body sections; noise such as References / See also / Related articles / author boxes / captions / formula tables is excluded. Unhighlighted paragraphs are kept source text that produced no QA, so omissions stay visible for manual review.`,
     "",
-    `## 本部条目与 QA`,
+    `## Entries and QA in this part`,
     "",
-    "| 条目 | 语言 | 源文件 | QA |",
+    "| Entry | Language | Source file | QA |",
     "|---|---|---|---:|",
     ...part.units.map((u) => {
       const label = u.entryPartCount > 1 ? `${u.entry.title}（${u.entryPart}/${u.entryPartCount}）` : u.entry.title;
       return `| ${String(label).replace(/\|/g, "\\|")} | ${u.entry.language || ""} | ${String(u.entry.relFile || "").replace(/\|/g, "\\|")} | ${u.rows.length} |`;
     }),
     "",
-    `## 左右对照`,
+    `## Side-by-side comparison`,
     "",
     body,
   ].join("\n");
@@ -583,26 +583,26 @@ function buildSingleOverview({ entries = [], collection = "Wiki Collections", ou
 function renderIndex({ entries, withQa, parts, qaTotal, collection, generatedAt, maxEntries, maxChars, outputDir }) {
   const skipped = (entries || []).filter((e) => !e.rows || !e.rows.length);
   const lines = [
-    `# ${collection} · wiki-qa QA 审阅总览`,
+    `# ${collection} · wiki-qa QA Review Overview`,
     "",
-    `> 生成时间：${generatedAt}  ·  输出：\`${outputDir || "qa/"}\`  ·  ${entries.length} 个已处理条目 / ${qaTotal} 个 QA`,
-    `> 容量：每个分部最多 ${maxEntries} 个 wiki 条目、源+QA 约 ≤${maxChars} 字符（超过自动拆部，防止预览卡顿）。`,
-    `> 左栏：清理后的源条目（Definition 定义框 + 导言 + 正文章节；References / See also / 作者框 / 图注 / 公式表等噪声不进入）；右栏：生成的 QA。`,
-    `> 每个 QA 的源段落与 QA 卡片使用同一种交替高亮色/阴影，左右同色即对应；未高亮左栏正文 = 保留但未生成 QA。`,
+    `> Generated: ${generatedAt}  ·  Output: \`${outputDir || "qa/"}\`  ·  ${entries.length} processed entries / ${qaTotal} QA`,
+    `> Capacity: up to ${maxEntries} wiki entries per part and ~≤${maxChars} chars of source + QA (larger sets are split to keep preview responsive).`,
+    `> Left column: cleaned source article (definition box + lead + body sections; References / See also / author boxes / captions / formula tables excluded). Right column: generated QA.`,
+    `> Each QA source paragraph and its QA card share the same cyclic highlight color/shadow; matching colors on both sides correspond. Unhighlighted left text is kept source text with no QA.`,
     "",
-    `## 分部文件（${parts.length} 部）`,
+    `## Part files (${parts.length})`,
     "",
-    "| 部 | 覆盖条目 | QA | 文件 |",
+    "| Part | Entries covered | QA | File |",
     "|---|---|---:|---|",
     ...parts.map((p) => {
-      const titles = p.entries.map((e) => `「${e.title}」`).join("、");
-      return `| [第 ${p.file.match(/\d+/)[0]} 部](${p.file}) | ${titles.replace(/\|/g, "\\|")} | ${p.qaCount} | \`${p.file}\` |`;
+      const titles = p.entries.map((e) => `"${e.title}"`).join(", ");
+      return `| [Part ${p.file.match(/\d+/)[0]}](${p.file}) | ${titles.replace(/\|/g, "\\|")} | ${p.qaCount} | \`${p.file}\` |`;
     }),
     "",
-    ...(parts.length ? [] : ["> 本次没有生成任何包含 QA 的 overview 分部。", ""]),
+    ...(parts.length ? [] : ["> No overview part containing QA was generated in this run.", ""]),
     ...(skipped.length
       ? [
-          `## 0 QA / 跳过条目（${skipped.length}）`,
+          `## 0 QA / skipped entries (${skipped.length})`,
           "",
           ...skipped.map((e) => {
             const rs = (e.skipReasons || e.skip_reasons || []).join(", ") || "no_extractable_content";
@@ -613,7 +613,7 @@ function renderIndex({ entries, withQa, parts, qaTotal, collection, generatedAt,
       : []),
     "---",
     "",
-    `说明：本文件只是索引；“左右对照”在 ${parts.length <= 3 ? parts.map((p) => p.file).join("、") : `${parts[0].file}、${parts[1].file}…（共 ${parts.length} 部）`} 中。每个条目/源段落在左右两侧使用相同的高亮颜色与阴影。`,
+    `Note: this file is only an index; the side-by-side comparison is in ${parts.length <= 3 ? parts.map((p) => p.file).join(", ") : `${parts[0].file}, ${parts[1].file}… (${parts.length} parts in total)`}. Each entry/source paragraph uses the same highlight color and shadow on both sides.`,
   ];
   return lines.join("\n") + "\n";
 }
@@ -623,7 +623,7 @@ function renderIndex({ entries, withQa, parts, qaTotal, collection, generatedAt,
  * @param {object} p {entries, outputDir, collection, generatedAt,...}
  */
 function writeOverviews({ entries = [], outputDir, collection = "Coastal Wiki", generatedAt = nowIso(), maxEntries, maxChars, singleFile = false } = {}) {
-  if (!outputDir) throw new Error("writeOverviews 需要 outputDir");
+  if (!outputDir) throw new Error("writeOverviews requires outputDir");
   fs.mkdirSync(outputDir, { recursive: true });
   // 清理本次运行之前的 overview 文件（不要碰 test-record.md 等其他文件）。
   for (const f of fs.readdirSync(outputDir)) {
