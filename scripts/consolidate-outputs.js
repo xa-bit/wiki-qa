@@ -61,12 +61,17 @@ function writeJsonl(file, rows) {
 
 function summarizeLabels(rows, field) {
   const counts = {};
+  const snake = String(field || "").replace(/[A-Z]/g, (m) => "_" + m.toLowerCase());
   for (const r of rows || []) {
     const src = r && r.source ? r.source : {};
-    const v = src[field] || null;
+    const v = src[field] || src[snake] || null;
     if (v) counts[v] = (counts[v] || 0) + 1;
   }
   return counts;
+}
+
+function isPendingEntry(e) {
+  return !!(e && (e.pending || (Array.isArray(e.skip_reasons) && e.skip_reasons.includes("pending_not_processed"))));
 }
 
 function entryFromDet(det, f, qaFile, rows) {
@@ -137,9 +142,11 @@ function consolidateCollection({ collection, wikiRoot, outRoot, rebuildAll, defa
   if (
     !rebuildAll &&
     existingManifest &&
+    !existingManifest.partial &&
     Array.isArray(existingManifest.entries) &&
     existingManifest.processed_files === mdFiles.length &&
     existingManifest.entries.length === mdFiles.length &&
+    !existingManifest.entries.some(isPendingEntry) &&
     mdFiles.every((f) => existingManifest.entries.some((e) => e.source_file === f))
   ) {
     return { collection, skipped: "complete", manifest: existingManifest, qaDir, mdFiles };
@@ -189,9 +196,13 @@ function consolidateCollection({ collection, wikiRoot, outRoot, rebuildAll, defa
       } else {
         entries.push({ ...entryFromDet(det, f, null, []), skip_reasons: ["processed_no_qa"] });
       }
-    } else if (existingManifest && existingManifest.entries && existingManifest.entries.some((e) => e.source_file === f)) {
+    } else if (
+      existingManifest &&
+      existingManifest.entries &&
+      existingManifest.entries.some((e) => e.source_file === f && !isPendingEntry(e))
+    ) {
       // Already known from a previous manifest (e.g. 0-QA/domain-filtered entry).
-      const prev = existingManifest.entries.find((e) => e.source_file === f);
+      const prev = existingManifest.entries.find((e) => e.source_file === f && !isPendingEntry(e));
       processedCount++;
       entries.push(prev);
     } else if (idx >= 0 && idx < maxQaIdx - 8) {

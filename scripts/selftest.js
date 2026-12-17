@@ -623,7 +623,7 @@ const smallEntries = [1, 2, 3].map((n) => ({
 }));
 const packed = overview.buildOverviewParts({ entries: smallEntries, maxEntries: 2, maxChars: 60000 });
 check("每个 overview ≤2 个条目", packed.parts.length === 2 && packed.parts.every((p) => p.entries.length <= 2), JSON.stringify(packed.parts.map((p) => p.entries.length)));
-check("overview 默认容量常量", overview.MAX_ENTRIES_PER_OVERVIEW === 10 && overview.MAX_CHARS_PER_OVERVIEW === 50000, JSON.stringify({ e: overview.MAX_ENTRIES_PER_OVERVIEW, c: overview.MAX_CHARS_PER_OVERVIEW }));
+check("overview 默认容量常量", overview.MAX_ENTRIES_PER_OVERVIEW === 30 && overview.MAX_CHARS_PER_OVERVIEW === 150000, JSON.stringify({ e: overview.MAX_ENTRIES_PER_OVERVIEW, c: overview.MAX_CHARS_PER_OVERVIEW }));
 check("overview 高亮/转义工具", overview.escapeHtml("<x>") === "&lt;x&gt;" && overview.mdToHtml("**bold**").includes("<strong>bold</strong>"));
 
 console.log("\n== 真实样例：Coastal Wiki 前 10 条 ==");

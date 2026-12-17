@@ -8,7 +8,7 @@
  *           References / See also / Related articles / 作者框 / 图注 / 公式表等噪声不进入。
  *   - 右栏：该条目生成的 QA。
  *   - 每个 QA 对应的源段落与 QA 卡片使用同一种高亮色/阴影；颜色按段落在分部内交替循环 8 色。
- *   - 每个 overview 分部的承载能力受限：最多 10 个 wiki 条目、源+QA 原始文本约 ≤50K 字符。
+ *   - 每个 overview 分部的承载能力受限：最多 30 个 wiki 条目、源+QA 原始文本约 ≤150K 字符。
  *     超过容量的条目/文章会被拆到多个分部，防止预览卡顿。
  *
  * 输出：
@@ -20,8 +20,8 @@ const fs = require("fs");
 const path = require("path");
 const { splitParagraphs } = require("./paragraphs");
 
-const MAX_ENTRIES_PER_OVERVIEW = 10; // 当前 9 个有 QA 条目可合一；全量仍按字符预算拆分
-const MAX_CHARS_PER_OVERVIEW = 50000; // 源 + QA 原始文本预算；当前 51 QA 可合一部，全量最大约 105KB
+const MAX_ENTRIES_PER_OVERVIEW = 30; // 比原 10 条放宽 3 倍，减少分部数量
+const MAX_CHARS_PER_OVERVIEW = 150000; // 源 + QA 原始文本预算（原 50K 的 3 倍），减少分部数量便于审阅
 
 /** 8 色高亮调色板（与 chunks-knowledge / md-chunks 同源） */
 const PALETTE = [

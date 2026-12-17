@@ -132,7 +132,7 @@ npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只�
 ├── <条目>-qa.jsonl        # 有 QA 的条目；0 QA 不写空文件
 ├── qa-all.jsonl           # 本次处理条目合并（--no-combined 可关闭）
 ├── overview.md            # 审阅总览索引（普通模式）或单文件聚合总览（singleFile）
-├── overview1.md…          # 左右对照分部（普通模式，每部 ≤10 条目 / 源+QA 约 ≤50K 字符）
+├── overview1.md…          # 左右对照分部（普通模式，每部 ≤30 条目 / 源+QA 约 ≤150K 字符）
 ├── manifest.json          # schema wiki-qa/v1：选项、LLM 脱敏配置、条目/QA/被拒段落/overview
 └── test-record.md         # 手工/测试记录（非自动生成）
 ```
@@ -201,7 +201,7 @@ npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只�
 - **条目元信息**：语言、源文件、页面、revid、领域相关性（`score/3 level`）、别名/全称、生成方式、QA 数。
 - **被拒段落 / 人工判定**：每个条目下方可展开 `<details>被拒 / 跳过段落及原因（N）</details>` 与 `<details>需人工判定 / 规则冲突（N）</details>`（`review_needed`），列出 reason、section/block_id/paragraph_index 与文本片段。
 - **列表**：列表导语（以 `:` 结尾）与紧随的列表/条款合并为一个段落块；有序列表保留原始编号（`<li value="3">` / `start`），不再全部显示成 `1.`。
-- **容量**：普通模式每部最多 10 个条目、源+QA 约 ≤50K 字符（含拒绝列表），超过自动拆部；单文件聚合模式不自动拆部（按需求保留全部）。
+- **容量**：普通模式每部最多 30 个条目、源+QA 约 ≤150K 字符（含拒绝列表），超过自动拆部；单文件聚合模式不自动拆部（按需求保留全部）。
 - 多级章节、列表、粗体/斜体、行内 `$...$` 做轻量 HTML 渲染；不加载外部字体/JS/KaTeX。
 
 ## 解析与清洗规则（新 wiki 适配）

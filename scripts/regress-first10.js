@@ -54,7 +54,7 @@ function main() {
   check("one paragraph per answer", all.every((r) => !/\n\s*\n/.test(r.answer)), JSON.stringify(all.filter((r) => /\n\s*\n/.test(r.answer)).slice(0, 2)));
   check("no source-dependent question", !all.some((r) => /\b(?:according to|in|from)\s+the\s+(?:passage|text|article|chapter|section|figure|table)\b/i.test(r.question)));
   check("overview index exists", fs.existsSync(path.join(outDir, "overview.md")));
-  check("overview part budget", manifest.overview && manifest.overview.max_entries <= 10 && manifest.overview.max_chars <= 50000, JSON.stringify(manifest.overview));
+  check("overview part budget", manifest.overview && manifest.overview.max_entries <= 30 && manifest.overview.max_chars <= 150000, JSON.stringify(manifest.overview));
 
   console.log(`回归检查：${outDir}`);
   console.log(`条目 ${manifest.processed_files} · QA ${all.length} · QA 文件 ${manifest.qa_files} · overview ${manifest.overview ? manifest.overview.part_count : 0} 部`);
