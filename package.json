@@ -8,6 +8,7 @@
     "test": "node scripts/selftest.js",
     "extract": "node scripts/run-wiki-qa.js",
     "overview": "node scripts/export-overview.js",
+    "overview:all": "node scripts/export-top-overview.js",
     "regress": "node scripts/regress-first10.js",
     "regress:collections": "node scripts/regress-collections.js",
     "gold": "node scripts/sample-gold-set.js",

@@ -487,6 +487,7 @@ function renderPart(part, partIndex, parts, ctx) {
     if (partIndex > 1) nav.push(`[Previous part](overview${partIndex - 1}.md)`);
     if (partIndex < parts.length) nav.push(`[Next part](overview${partIndex + 1}.md)`);
   }
+  const outputLabel = ctx.singleFile ? ctx.outputDir || "qa/" : "qa/";
   const colorState = { index: ctx.colorStart || 0 };
   let body = "";
   for (const unit of part.units) {
@@ -496,7 +497,7 @@ function renderPart(part, partIndex, parts, ctx) {
   const markdown = [
     `# ${ctx.collection} · wiki-qa QA Review Overview${ctx.singleFile ? "" : ` (Part ${partIndex}/${parts.length})`}`,
     "",
-    `> Generated: ${ctx.generatedAt}  ·  Output: \`qa/\`  ·  ${ctx.entries.length} entries with QA / ${ctx.qaTotal} QA`,
+    `> Generated: ${ctx.generatedAt}  ·  Output: \`${outputLabel}\`  ·  ${ctx.entries.length} entries with QA / ${ctx.qaTotal} QA`,
     `> This part covers ${entries.length} entries (${titles}), ${part.units.length} source/QA units and ${qaCount} QA.`,
     ctx.singleFile
       ? `> Single-file aggregate mode: all entries are merged in this file without splitting (full side-by-side preserved).`

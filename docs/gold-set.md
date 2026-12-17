@@ -14,7 +14,7 @@ npm run gold
 ```
 
 - 数据来源：`/Users/xsc/d/try/wiki/<集合>/qa/qa-all.jsonl` 与同目录 `manifest.json`；优先读取 `all-wikis-manifest.json`（全量运行/整理汇总，Scholarpedia 已排除，空 Encyclopedia 自动跳过），无该文件时回退 `regression-manifest.json`。
-- 已生成样本：`/Users/xsc/d/try/wiki/gold-set/gold-set.jsonl`（100 条，6 个集合均衡分布：AMS 17 / COMET 17 / NOAA JetStream 17 / NOAA RC 17 / costal 16 / 中文 16；待人工标注）。
+- 当前输出不保留金标文件；如需人工标注，可运行 `npm run gold` 按需重新生成到 `/Users/xsc/d/try/wiki/gold-set/gold-set.jsonl`（100 条，6 个集合均衡分布：AMS 17 / COMET 17 / NOAA JetStream 17 / NOAA RC 17 / costal 16 / 中文 16）。
 - 配额：先按集合均分基础份额，再把剩余配额按各集合可用 QA 数分配给仍有容量的集合（默认总数 100；QA 较少的集合全部纳入）。
 - 选择：每个集合内按固定步长均匀抽样，确定性可复现。
 - 重复运行时会按 `qa_id` 保留已填写的 `annotation` 字段。

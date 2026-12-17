@@ -9,7 +9,7 @@
 - COMET MetEd（课程元数据 / 摘要 / 教学目标 / 更新说明）
 - NOAA JetStream、NOAA Resource Collections（文章、问句章节标题、列表；推荐卡片/课程提示清洗）
 - 中文维基百科（中文语言识别与中文问题模板、中文图注清洗、中文噪声章节）
-- Scholarpedia：**已从任务列表排除，暂不处理**（`regress-collections.js` 的 `EXCLUDED_COLLECTIONS`）
+- Scholarpedia：**完全不参与实验**（所有运行、回归、聚合脚本均排除，不生成也不进入 overview/SUMMARY；`EXCLUDED_COLLECTIONS`）
 - `Encyclopedia of Atmospheric Sciences` / `Encyclopedia of Ocean Sciences`：当前目录为空（0 文件），无数据可处理
 
 核心约定：
@@ -48,6 +48,7 @@ node scripts/sample-gold-set.js --score
 
 npm run regress -- --input "/Users/xsc/d/wiki/costal wiki" --limit 10   # 检查现有前 10 条输出
 npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只重建 overview*.md
+npm run overview:all                                                    # 从各集合现有结果重建 try/wiki/overview.md（每集合最多 15 个条目）
 ```
 
 ### LLM 配置（`server/state.json`，已 .gitignore）
@@ -202,6 +203,7 @@ npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只�
 - **被拒段落 / 人工判定**：每个条目下方可展开 `<details>被拒 / 跳过段落及原因（N）</details>` 与 `<details>需人工判定 / 规则冲突（N）</details>`（`review_needed`），列出 reason、section/block_id/paragraph_index 与文本片段。
 - **列表**：列表导语（以 `:` 结尾）与紧随的列表/条款合并为一个段落块；有序列表保留原始编号（`<li value="3">` / `start`），不再全部显示成 `1.`。
 - **容量**：普通模式每部最多 30 个条目、源+QA 约 ≤150K 字符（含拒绝列表），超过自动拆部；单文件聚合模式不自动拆部（按需求保留全部）。
+- **跨集合汇总总览**：`try/wiki/overview.md` 由 `scripts/export-top-overview.js` 从各集合现有 `<条目>-qa.jsonl` 中确定性均匀抽取生成，每个集合最多 15 个条目；标题带 `<集合> · ` 前缀，源文件路径也带集合目录，便于识别来源；Scholarpedia 不参与。
 - 多级章节、列表、粗体/斜体、行内 `$...$` 做轻量 HTML 渲染；不加载外部字体/JS/KaTeX。
 
 ## 解析与清洗规则（新 wiki 适配）
@@ -209,7 +211,7 @@ npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只�
 - **语言**：en / nl / fr / zh 检测（CJK 比例）；中文问题使用中文模板（`什么是…？` / `…有什么重要意义？` 等）；阈值对中文按字符缩放（`minLeadChars` 等 ×0.5）。
 - **AMS 短词条**：无定义框且无实质章节时，首段作为定义（不低于 30 字符且含句末标点），不再因 `minLeadChars=200` 整段丢失；`_See_ ...` / `_compare_ ...` 交叉引用行排除；blockquote `>` 标记剥离；公式定界符统一；公式丢失段落（如 `absolute angular momentum`）跳过并记录 `math_lost`。
 - **COMET MetEd**：`来源 / 模块 ID / 主题 / 类型 / 语言 / 发布时间 / 时长 / 关键词 / 原站路径 / 全文状态` 元数据行及跨空行的关键词续行跳过；`教学目标 / 更新说明 / 访问方式` 章节视为噪声跳过；摘要段保留（LLM 提示词要求从课程摘要中提取科学知识）。
-- **Scholarpedia**：已从任务列表排除，暂不处理（保留 `\(...\)` / `\[...\]` 归一化与领域打分过滤能力）。
+- **Scholarpedia**：完全不参与实验（保留通用 LaTeX 归一化与领域打分能力，但所有运行、回归、聚合脚本均排除该集合）。
 - **NOAA（JetStream / Resource Collections）**：推荐卡片/teaser 段、`Learning Lesson:`、`Take it to the MAX!`、Education Connection、图片说明/credit 不进入 QA。
 - **中文维基**：`参考文献 / 参见 / 另見 / 外部連結 / 分类 / 目录` 等噪声章节跳过；`*[查]: …` 等模板导航行跳过；中文图注/图片说明（`在这张…`、`如图…`、`自水面下观察…` 等）不进入标题/正文；表格残留过滤。
 - **列表与段落**：连续列表行保持在一个段落块内（保留单换行）；以 `:` 结尾的导语与下一列表/条款块合并；避免把 `following matters:` 与 `a)…f)` 拆成两个 QA；超长段落按句群切分（`chunk_index/chunk_count`）。
@@ -250,22 +252,21 @@ LLM 顶层设置：`llm.enabled / concurrency / verify / fallbackToRules / maxIt
 
 ## 跨集合回归（`try/wiki/overview.md`）
 
-`scripts/regress-collections.js` 默认按集合抽样 2 条验证过的知识点（可用 `--select "集合=文件1|文件2"` 覆盖）：
+`scripts/regress-collections.js` 默认按集合抽样 5 条验证过的知识点（可用 `--select "集合=文件1|文件2"` 覆盖）；Scholarpedia 完全不参与实验、不进入聚合 overview：
 
 | 集合 | 抽样条目 |
 |---|---|
-| costal wiki | A review of biodiversity-ecosystem function research；ACCOBAMS |
-| AMS Glossary of Meteorology | mixing-potential；absolute-angular-momentum |
-| COMET MetEd | 00111 - Gap Winds；00772 - Coastal Climate Change |
-| NOAA JetStream | Lightning；The Hydrologic Cycle |
-| NOAA Resource Collections | Ocean currents；Carbon cycle |
-| Scholarpedia | Autoresonance in nonlinear systems；Backward differentiation formulas |
-| 中文维基百科 | 自由表面；副熱帶高氣壓帶 |
+| costal wiki | A review of biodiversity-ecosystem function research；ACCOBAMS；Active coastal zone；Accretion；Boundary conditions |
+| AMS Glossary of Meteorology | mixing-potential；absolute-angular-momentum；cloud-seeding；accretion；unsaturated-hydraulic-conductivity |
+| COMET MetEd | 00111 - Gap Winds；00772 - Coastal Climate Change；00223 - Introduction to Ocean Tides；00287 - Introduction to Ocean Currents；00758 - Arctic Meteorology and Oceanography |
+| NOAA JetStream | Lightning；The Hydrologic Cycle；Ocean Circulations；Sea Water；Layers of the Ocean |
+| NOAA Resource Collections | Ocean currents；Carbon cycle；Ocean acidification；El Niño and La Niña；Tsunamis |
+| 中文维基百科 | 自由表面；副熱帶高氣壓帶；埃克曼层；鹽度；科里奥利力 |
 | Encyclopedia of Atmospheric Sciences / Encyclopedia of Ocean Sciences | 空集合，自动跳过 |
 
 每个集合输出到 `/Users/xsc/d/try/wiki/<集合>/qa`（含各自的 manifest、qa-all、overview）；本轮全部结果汇总为单文件 `/Users/xsc/d/try/wiki/overview.md`，以及 `/Users/xsc/d/try/wiki/regression-manifest.json`。首轮 10 条确定性基线已合并进 `/Users/xsc/d/try/wiki/costal wiki/qa/`（与后续抽样/全量结果重叠的条目，以后续实验结果直接覆盖）。
 
-**本轮回归结果（DeepSeek Flash，7 个非空集合 / 14 个条目 / 93 QA）：**
+**历史回归结果（Round 3；当时含 Scholarpedia，现该集合完全不参与实验与聚合）：**
 
 | 集合 | 条目 | QA | 被拒/跳过段落 |
 |---|---|---:|---:|

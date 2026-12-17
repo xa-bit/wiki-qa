@@ -376,7 +376,7 @@ function main() {
     `- 状态：${completeAll ? "全部集合已完成" : "部分完成（已暂停，可续跑）"}`,
     `- 集合：${summary.totals.collections} 个有效集合；已处理 ${summary.totals.processed_files}/${summary.totals.total_files} 个条目，待处理 ${summary.totals.pending_files} 个`,
     `- 产出：${summary.totals.qa_files} 个 QA 文件 / ${summary.totals.qa_total} 条 QA`,
-    `- 排除：Scholarpedia（任务列表外）；空集合：${summary.collections.filter((c) => c.skipped === "empty_collection").map((c) => c.collection).join("、") || "无"}`,
+    `- 排除：Scholarpedia（完全不参与实验）；空集合：${summary.collections.filter((c) => c.skipped === "empty_collection").map((c) => c.collection).join("、") || "无"}`,
     "",
     "| 集合 | 条目进度 | QA 文件 | QA 条数 | 状态 | 输出 |",
     "|---|---:|---:|---:|---|---|",

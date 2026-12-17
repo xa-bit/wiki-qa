@@ -49,6 +49,7 @@
 | 中文维基百科 | 215/714 | 168 | 2623 | ⏸ 部分完成 |
 | **合计** | **3309/5646** | **2513** | **11663** | 待处理 2337 条目 |
 
-- 整理命令：`node scripts/consolidate-outputs.js`（不调用 LLM，重建每集合 `qa-all.jsonl` / `manifest.json` / `overview*.md`，写出 `/Users/xsc/d/try/wiki/SUMMARY.md` 与 `all-wikis-manifest.json`；同时生成 100 条金标候选 `gold-set/gold-set.jsonl`）。
+- 整理命令：`node scripts/consolidate-outputs.js`（不调用 LLM，重建每集合 `qa-all.jsonl` / `manifest.json` / `overview*.md`，写出 `/Users/xsc/d/try/wiki/SUMMARY.md` 与 `all-wikis-manifest.json`）；金标抽样为可选命令 `npm run gold`，当前输出不保留 `gold-set/` 目录。
+- 汇总总览：`/Users/xsc/d/try/wiki/overview.md` 由 `node scripts/export-top-overview.js` 从各集合现有结果抽取生成，每集合最多 15 个条目，条目标题带集合前缀；`Scholarpedia` 不参与。
 - 旧一轮 14 条目回归归档：`/Users/xsc/d/try/wiki/overview-regression-round3.md` 与 `regression-manifest-round3.json`；每集合旧的 5 条抽样输出已合并进 `<集合>/qa/`。
 - 所有已生成 QA 均为 `generator=llm`、`model_id=deepseek-v4.1-flash`、`time_sensitivity=stable`，无坏行、无规则回退。
