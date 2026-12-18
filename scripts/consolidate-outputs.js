@@ -85,9 +85,10 @@ function entryFromDet(det, f, qaFile, rows) {
     question_language: det.questionLanguage,
     source_url: det.source.url || "",
     revid: det.source.revid || null,
-    skip_reasons: [],
+    skip_reasons: det.skipReasons || [],
     qa_kinds: det.stats,
     domain: det.domain || null,
+    page_types: det.pageTypes || null,
     aliases: det.aliases || [],
     generator: (rows[0] && rows[0].source && rows[0].source.generator) || "llm",
     rejected_count: 0,
@@ -98,6 +99,19 @@ function entryFromDet(det, f, qaFile, rows) {
     llm: null,
     consolidated: true,
   };
+}
+
+function mergePrevEntry(entry, prev, hasQaRows) {
+  if (!prev) return entry;
+  for (const k of ["llm", "rejected_paragraphs", "rejected_count", "rejection_reasons", "review_needed", "qa_kinds"]) {
+    if (prev[k] !== undefined) entry[k] = prev[k];
+  }
+  if (hasQaRows) {
+    entry.skip_reasons = [];
+  } else if (Array.isArray(prev.skip_reasons) && prev.skip_reasons.length) {
+    entry.skip_reasons = prev.skip_reasons;
+  }
+  return entry;
 }
 
 function overviewFromDet(det, f, rows) {
@@ -187,14 +201,24 @@ function consolidateCollection({ collection, wikiRoot, outRoot, rebuildAll, defa
       const rows = readJsonl(qaFile);
       processedCount++;
       const det = pipeline.readEntry(input, f, map, opts);
+      const prev = existingManifest && existingManifest.entries
+        ? existingManifest.entries.find((e) => e.source_file === f)
+        : null;
       if (rows.length) {
-        entries.push(entryFromDet(det, f, path.basename(qaFile), rows));
+        entries.push(mergePrevEntry(entryFromDet(det, f, path.basename(qaFile), rows), prev, true));
         overviewEntries.push(overviewFromDet(det, f, rows));
         allRows.push(...rows);
         qaFiles++;
         qaTotal += rows.length;
       } else {
-        entries.push({ ...entryFromDet(det, f, null, []), skip_reasons: ["processed_no_qa"] });
+        processedNoQa++;
+        entries.push(
+          mergePrevEntry(
+            { ...entryFromDet(det, f, null, []), skip_reasons: ["processed_no_qa"] },
+            prev,
+            false
+          )
+        );
       }
     } else if (
       existingManifest &&
@@ -261,7 +285,7 @@ function consolidateCollection({ collection, wikiRoot, outRoot, rebuildAll, defa
     processed_no_qa: processedNoQa,
     qa_files: qaFiles,
     qa_total: qaTotal,
-    rejection_reason_counts: {},
+    rejection_reason_counts: pipeline.summarizeRejections(entries.flatMap((e) => e.rejected_paragraphs || [])),
     domain_counts: entries.reduce((acc, e) => {
       if (!e.domain) return acc;
       const k = `${e.domain.score}:${e.domain.level}`;

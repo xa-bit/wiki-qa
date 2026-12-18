@@ -1,0 +1,459 @@
+{
+  "generated_at": "2026-12-18T01:23:39.648Z",
+  "audit": "independent-qa-audit/v1",
+  "root": "/Users/xsc/d/try/wiki",
+  "scope": "exporter-chosen-entries",
+  "collections": [
+    "AMS Glossary of Meteorology",
+    "COMET MetEd",
+    "NOAA JetStream",
+    "NOAA Resource Collections",
+    "costal wiki",
+    "中文维基百科"
+  ],
+  "totals": {
+    "manifests": 6,
+    "total_files": 5646,
+    "processed_entries": 3313,
+    "pending_entries": 2333,
+    "entries_with_qa": 102,
+    "qa_total": 1225
+  },
+  "per_collection": {
+    "AMS Glossary of Meteorology": {
+      "entries": 2630,
+      "qa_entries": 12,
+      "qa_files": 12,
+      "qa_total": 27,
+      "pending": 248,
+      "language": {
+        "en": 12
+      },
+      "page_types": {
+        "none": 12
+      }
+    },
+    "COMET MetEd": {
+      "entries": 311,
+      "qa_entries": 5,
+      "qa_files": 5,
+      "qa_total": 7,
+      "pending": 0,
+      "language": {
+        "en": 5
+      },
+      "page_types": {
+        "none": 5
+      }
+    },
+    "NOAA JetStream": {
+      "entries": 134,
+      "qa_entries": 15,
+      "qa_files": 15,
+      "qa_total": 213,
+      "pending": 0,
+      "language": {
+        "en": 15
+      },
+      "page_types": {
+        "none": 14,
+        "product_spec_page": 1
+      }
+    },
+    "NOAA Resource Collections": {
+      "entries": 28,
+      "qa_entries": 11,
+      "qa_files": 11,
+      "qa_total": 157,
+      "pending": 0,
+      "language": {
+        "en": 11
+      },
+      "page_types": {
+        "none": 11
+      }
+    },
+    "costal wiki": {
+      "entries": 1829,
+      "qa_entries": 45,
+      "qa_files": 45,
+      "qa_total": 648,
+      "pending": 1589,
+      "language": {
+        "en": 45
+      },
+      "page_types": {
+        "none": 45
+      }
+    },
+    "中文维基百科": {
+      "entries": 714,
+      "qa_entries": 14,
+      "qa_files": 14,
+      "qa_total": 173,
+      "pending": 496,
+      "language": {
+        "zh": 14
+      },
+      "page_types": {
+        "none": 14
+      }
+    }
+  },
+  "duplicates": {
+    "question_groups": 0,
+    "duplicate_question_rows": 0,
+    "cross_entry_groups": 0,
+    "cross_entry_rows": 0,
+    "cross_collection_groups": 0,
+    "cross_collection_rows": 0,
+    "within_entry_groups": 0,
+    "within_entry_rows": 0,
+    "duplicate_id_groups": 0,
+    "duplicate_id_rows": 0,
+    "near_duplicate_pairs_within_entry": 0,
+    "near_duplicate_samples": []
+  },
+  "main_definition": {
+    "entries_with_qa": 102,
+    "first_is_main": 63,
+    "first_is_title_definition_loose": 46,
+    "main_later": 0,
+    "missing": 39,
+    "missing_loose": 37,
+    "review_missing": 18,
+    "samples_missing": [
+      {
+        "entry": "AMS Glossary of Meteorology|precipitation-area.md",
+        "first": "What is a precipitation area on a synoptic surface chart?",
+        "main": "(none)"
+      },
+      {
+        "entry": "COMET MetEd|00204 - Landfalling Fronts and Cyclones.md",
+        "first": "What effects can prefrontal conditions have on coastal flow and precipitation?",
+        "main": "(none)"
+      },
+      {
+        "entry": "COMET MetEd|01157 - NWP Essentials_ Precipitation and Clouds.md",
+        "first": "Why do convection and rainfall formation require parameterisation in numerical weather prediction models?",
+        "main": "(none)"
+      },
+      {
+        "entry": "COMET MetEd|01408 - Basic Satellite and NWP Integration.md",
+        "first": "Why must forecasters identify when NWP output diverges from observed conditions in the short-term range?",
+        "main": "(none)"
+      },
+      {
+        "entry": "COMET MetEd|10253 - Freezing Spray Science.md",
+        "first": "What is freezing spray?",
+        "main": "(none)"
+      },
+      {
+        "entry": "COMET MetEd|10328 - Satellite Analysis of Fog in Warm Water Areas.md",
+        "first": "What challenges are involved in identifying and monitoring fog over near-shore, offshore, and high seas areas?",
+        "main": "(none)"
+      },
+      {
+        "entry": "NOAA JetStream|Constant Pressure Charts_ 500 mb.md",
+        "first": "If meteorologists could examine only one upper air chart, which chart would be their top choice?",
+        "main": "(none)"
+      },
+      {
+        "entry": "NOAA JetStream|Detection, Warning, and Forecasting.md",
+        "first": "What information sources do tsunami warning center scientists depend on to detect and analyze earthquakes and tsunamis?",
+        "main": "(none)"
+      }
+    ]
+  },
+  "categories": {
+    "rows_with_any": 35,
+    "counts": {
+      "product_resource": 1,
+      "data_access": 5,
+      "admin_policy_tourism_shipping": 7,
+      "year_specific": 8,
+      "compound_question": 15
+    },
+    "samples": {
+      "product_resource": [
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Detection, Warning, and Forecasting",
+          "question": "What information helps tsunami warning center scientists decide whether to adjust or cancel tsunami messages?"
+        }
+      ],
+      "data_access": [
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Global Atmospheric Circulations",
+          "question": "How does the uneven distribution of land and water affect air movement?"
+        },
+        {
+          "collection": "NOAA Resource Collections",
+          "entry": "Tides",
+          "question": "What factors add complexity to tidal patterns around the globe?"
+        },
+        {
+          "collection": "NOAA Resource Collections",
+          "entry": "Weather systems and patterns",
+          "question": "How do jet streams affect weather systems?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
+          "question": "What is the highest spatial resolution of freely accessible MODIS land products covering the globe?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Baltic Sea",
+          "question": "How did the warming trend of the Baltic Sea basin compare with the global trend from 1861 to 2000?"
+        }
+      ],
+      "admin_policy_tourism_shipping": [
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Hurricane Damage Potential",
+          "question": "What does normalization of hurricane damage costs take into account?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
+          "question": "How is abundance change expressed for species in land and ecosystem accounts?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
+          "question": "What trends are used to assess the conservation status of species?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
+          "question": "What trends are assessed for species of community importance?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
+          "question": "Which parameters were selected to build the first species and habitat accounts?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Biomonitoring of pollution impacts in the marine environment",
+          "question": "Why can biological responses to pollutants provide early warning of environmental deterioration?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Biomonitoring of pollution impacts in the marine environment",
+          "question": "Why are biomarkers useful in assessing marine pollution effects?"
+        }
+      ],
+      "year_specific": [
+        {
+          "collection": "costal wiki",
+          "entry": "Antifouling paints",
+          "question": "What does the 2001 AFS Convention prohibit in self-polishing anti-fouling coatings?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
+          "question": "For which dates does CORINE land cover provide classified data?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
+          "question": "For which years were the PEGASO land cover maps produced?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
+          "question": "What is the CORINE land cover (LC) inventory?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
+          "question": "How were species' and habitats' distribution ranges harmonised in the land and ecosystem accounts procedure?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Baltic Sea",
+          "question": "What annual phosphorus load does the Baltic Sea receive from its drainage area?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Baltic Sea",
+          "question": "How did the warming trend of the Baltic Sea basin compare with the global trend from 1861 to 2000?"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "北大西洋涛动",
+          "question": "基于测量站间季节平均气压差的NAO定义中，常使用哪些站点组合？"
+        }
+      ],
+      "compound_question": [
+        {
+          "collection": "中文维基百科",
+          "entry": "Argo计划",
+          "question": "Argo剖面浮标测量的温度和电导率数据可用于计算哪些海水性质？"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "Argo计划",
+          "question": "典型Argo浮标的标体长度和顶部半球型帽子尺寸是多少？"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "全球暖化在北极的影响",
+          "question": "環北極無樹苔原生態系統中，較高的灌木和喬木取代苔蘚與地衣的過程稱為什麼？"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "全球暖化在北极的影响",
+          "question": "北極海底永久凍土層下以甲烷和甲烷水合物形式封存的碳估計有多少？"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "准地转方程",
+          "question": "准地转方程中三项从左到右分别对应哪些涡度分量？"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "准地转方程",
+          "question": "气团在大气中移动时，其相对涡量、行星涡量和拉伸涡量之和遵循什么规律？"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "准地转方程",
+          "question": "在准地转系统中，ug、vg和T等变量可以从什么量导出？"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "北大西洋涛动",
+          "question": "西风强盛时欧洲的夏季和冬季气候如何？"
+        }
+      ]
+    },
+    "disclaimer": "Independent diagnostic patterns; not proof of absence. Allowed treaty/definition exceptions are approximated."
+  },
+  "metadata": {
+    "rows": 1225,
+    "generator": {
+      "llm": 1225
+    },
+    "model_id": {
+      "deepseek-v4.1-flash": 1225
+    },
+    "knowledge_type": {
+      "definition": 300,
+      "quantitative": 169,
+      "relation": 407,
+      "mechanism": 185,
+      "classification": 92,
+      "other": 65,
+      "regulation": 7
+    },
+    "time_sensitivity": {
+      "stable": 1225
+    },
+    "missing_time_sensitivity": 0,
+    "missing_evidence": 0,
+    "judge_required": 1225,
+    "judge_present": 1225,
+    "judge_missing": 0,
+    "judge_valid": 1225,
+    "judge_invalid_fields": {},
+    "judge_missing_quality": 0,
+    "judge_quality_invalid": 0,
+    "source_block_id": 1225,
+    "missing_source_block_id": 0,
+    "source_model_other": []
+  },
+  "language": {
+    "by_entry": {
+      "en": 88,
+      "zh": 14
+    },
+    "manifest_non_en_zh_entries": 0,
+    "non_en_zh_rows": 0,
+    "non_en_zh_samples": [],
+    "chinese_script": {
+      "entries_checked": 14,
+      "mismatches": 0,
+      "samples": []
+    }
+  },
+  "rejections": {
+    "judge_trivial": 139,
+    "stability_organization_actor": 18,
+    "raw:llm_judge_trivial": 61,
+    "judge_timeless": 66,
+    "gate_other": 47,
+    "llm_not_answerable": 365,
+    "judge_answerable": 4,
+    "stability_relative_time": 56,
+    "raw:llm_not_answerable": 106,
+    "leakage": 43,
+    "product_or_resource": 20,
+    "math_lost": 17,
+    "judge_self_contained": 5,
+    "stability_specific_year": 88,
+    "time_sensitivity": 41,
+    "raw:llm_leakage": 19,
+    "raw:llm_stability": 119,
+    "raw:llm_product_or_resource": 20,
+    "raw:math_lost": 8,
+    "raw:llm_judge_not_timeless": 19,
+    "raw:llm_judge_not_self_contained": 2,
+    "raw:llm_judge_not_answerable": 1,
+    "raw:llm_time_sensitivity": 28,
+    "case_history": 30,
+    "judge_other": 75,
+    "raw:llm_case_history": 7,
+    "raw:llm_judge_not_scientific": 10,
+    "judge_unfaithful": 2,
+    "evidence": 4,
+    "policy_admin": 48,
+    "tautology": 3,
+    "data_access": 14,
+    "compound_question": 2,
+    "off_domain": 117,
+    "invalid_json": 2,
+    "sentence_incomplete": 5,
+    "question_format": 1,
+    "literature_credit": 3,
+    "stability_other": 2,
+    "raw:llm_tautology": 2,
+    "raw:llm_evidence": 3,
+    "raw:llm_policy_admin": 9,
+    "raw:llm_data_access": 4,
+    "raw:llm_off_domain": 117,
+    "raw:llm_answer_sentence": 2,
+    "raw:llm_invalid_json": 1,
+    "raw:llm_question_format": 1,
+    "raw:llm_literature_credit": 3,
+    "site_observation": 1,
+    "raw:llm_site_observation": 1,
+    "raw:llm_judge_question_quality": 1
+  },
+  "manifest_llm": [
+    {
+      "config": {
+        "provider": "opencode-go",
+        "endpoint": "https://opencode.ai/inference/go/openai/v1",
+        "model_id": "deepseek-v4.1-flash",
+        "judge_model_id": "deepseek-v4.1-flash",
+        "verify": true
+      },
+      "manifests": 6
+    }
+  ],
+  "overview_layout": {
+    "file": "/Users/xsc/d/try/wiki/overview.md",
+    "bytes": 2299163,
+    "tables": 102,
+    "colgroups": 102,
+    "colgroups_50_50": 102,
+    "table_layout_fixed": 102,
+    "cell_wrappers": 2133,
+    "all_tables_have_50_50_colgroup": true,
+    "all_tables_fixed": true
+  }
+}

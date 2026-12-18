@@ -1,7 +1,8 @@
 # 跨集合回归记录（Round 3 · 稳定性/领域清洗 + 5 条/集合回归）
 
 - 时间：2026-12-17
-- 模型：DeepSeek Flash（`deepseek-flash`，本地 `server/state.json` 配置；judge 默认 `deepseek-chat`，随后切换到 OpenCode Go `deepseek-v4.1-flash`）
+- 历史记录：本轮为 2026-12-17 的 Round 3 抽样；当前配置（2026-12-18 起）为 OpenCode Go `deepseek-v4.1-flash`、generator 与 judge 同模型（`verify=true`）。最新全库审计/回归见 `docs/qa-audit-report.*`、`docs/top-overview-regression.*`。
+- 当时模型：`deepseek-flash`（生成）→ OpenCode Go `deepseek-v4.1-flash`（后续切换）；judge 曾使用 `deepseek-chat`，现统一 `deepseek-v4.1-flash`。
 - 抽样：`scripts/regress-collections.js` 默认每集合 5 条（可 `--select "集合=文件1|文件2"` 覆盖）；**Scholarpedia 已从任务列表显式排除**（`EXCLUDED_COLLECTIONS`），空集合自动跳过
 - 抽样结果已合并进 `/Users/xsc/d/try/wiki/<集合>/qa/`（与全量结果重叠的条目以抽样实验结果直接覆盖；原 `qa-sample-5entries/` 目录已清理）。
 - 回归记录：`/Users/xsc/d/try/wiki/regression-manifest.json`（旧一轮 14 条目记录）；新一轮全量执行记录见 `all-wikis-manifest.json`

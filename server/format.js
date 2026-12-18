@@ -47,12 +47,16 @@ const SOURCE_REFERENCE_PATTERNS = [
     label: "what information is provided 类表述",
   },
   {
-    re: /\b(figure|fig\.?|table|equation|eq\.?|section|chapter)\s*\d+([\-.]\d+)?\b/i,
+    re: /\b(?:figure|fig\.?|table|equation|eq\.?|formula|expression|section|chapter)\s*\(?\s*\d+([\-.]\d+)?\)?\b/i,
     label: "图表/公式/章节编号引用",
   },
   {
-    re: /(文中|原文|本段|该段|这段文字|这段文本|如上所述|上述内容|上述文本|如前所述|下述|本书|本教材|教材中|本章|本节|该节|该章|章节中|图\s*\d|表\s*\d)/,
+    re: /(文中|原文|本段|该段|这段文字|这段文本|如上所述|上述内容|上述文本|如前所述|下述|本书|本教材|教材中|本章|本节|该节|该章|章节中|图\s*\d|表\s*\d|(?:式|公式|方程|等式)\s*[（(]?\s*\d+(?:\.\d+)?\s*[）)]?)/,
     label: "文中/本段/本章 等来源指向",
+  },
+  {
+    re: /\b(?:vgl\.?|vergelijking|formule|équation|equation)\s*\(?\s*\d+(?:\.\d+)?\s*\)?/i,
+    label: "公式/方程编号引用",
   },
   // Dutch source/document navigation
   {
@@ -104,6 +108,9 @@ const CITATION_PATTERNS = [
 function formatQuestion(question) {
   const text = String(question || "");
   const hits = SOURCE_REFERENCE_PATTERNS.filter((p) => p.re.test(text)).map((p) => p.label);
+  for (const p of CITATION_PATTERNS) {
+    if (p.re.test(text)) hits.push(p.label);
+  }
   return { ok: hits.length === 0, hits };
 }
 
@@ -210,16 +217,76 @@ const STABILITY_PATTERNS = [
     label: "relative_time",
   },
   {
-    re: /(?:目前|当前|當前|近年来|近年來|最近|过去\s*\d+\s*年|過去\s*\d+\s*年|近\s*\d+\s*年|自\s*(?:19|20)\d{2}\s*年|至今|最新研究|年度报告|年度報告|正在[^，。]{0,8}(?:上升|增加|减少|下降|变化|變化))/,
+    re: /(?:目前|当前|當前|近年来|近年來|最近|过去\s*\d+\s*年|過去\s*\d+\s*年|近\s*\d+\s*年|自\s*(?:18|19|20|21|22|23)\d{2}\s*年|至今|如今|現今|现今|现阶段|現階段|近期|最新研究|年度报告|年度報告|正在[^，。]{0,8}(?:上升|增加|减少|下降|变化|變化)|正变得|正變得|越來越|越来越)/,
     label: "relative_time",
   },
   {
-    re: /(?:^|[^0-9])(?:1[89]|20)\d{2}\s*年/,
+    re: /(?<!持续)(?<!歷經)(?<!历经)(?<!经历)(?<!經過)(?<!经过)(?<!历时)(?<!歷時)(?<!长达)(?<!長達)(?<!大约)(?<!大約)(?<!约)(?<!約)(?<!近)(?<!超过)(?<!超過)(?<!不足)(?<![0-9])(?:18|19|20|21|22|23)\d{2}\s*年/,
     label: "specific_year",
   },
   {
-    re: /\b(?:in|since|from|by|until|during|between|through)\s+(?:1[89]|20)\d{2}\b(?!\s*(?:m|km|mm|cm|ft|feet|met(?:er|re)s?|years?|yrs?|ka|ma|kg|g\b|%|°))|\b(?:1[89]|20)\d{2}s\b/i,
+    re: /(?<!持续)(?<!歷經)(?<!历经)(?<!经历)(?<!經過)(?<!经过)(?<!历时)(?<!歷時)(?<!长达)(?<!長達)(?<!大约)(?<!大約)(?<!约)(?<!約)(?<!近)(?<!超过)(?<!超過)(?<!不足)(?<![0-9])(?:1[0-7])\d{2}\s*年[^。！？\n]{0,30}(?:海啸|地震|火山|风暴|台风|飓风|洪水|干旱|灾害|事件|事故|战争|战役|条约|法案|调查|探险|案例|个例|报告|研究|评估|观测|调查报告|普查)/,
     label: "specific_year",
+  },
+  {
+    re: /(?:公元前?|西元前?|公元|西元)\s*\d{1,4}\s*年/,
+    label: "specific_year",
+  },
+  {
+    re: /(?:^|[^0-9])(?:18|19|20|21|22|23)\d{2}\s*年代/,
+    label: "specific_year",
+  },
+  {
+    re: /\b(?:1[0-9]|20|21|22|23)\d{2}s\b/i,
+    label: "specific_year",
+  },
+  {
+    re: /\b(?:in|since|from|by|until|during|between|through|after|before|around|about|circa|ca\.?|of|on|at|van|de|du|des|en|im|am|aus|seit|nach|vor|bis|zwischen|während|depuis|dans|sur|par|après|avant|entre|pendant)\s+(?:the\s+)?(?:1[0-9]|20|21|22|23)\d{2}\b(?!\s*(?:m|km|mm|cm|ft|feet|met(?:er|re)s?|years?|yrs?|ka|ma|kg|g\b|%|°|°c|km2|km²|m2|m²|s|pa|hpa|mb|bar|w|kw|mw|gw|j|cal|days?|hours?|hr|minutes?|seconds?|tons?|t|m\/s|km\/h|knots?|kt|m3|m³|km3|km³|million|billion|trillion))\b/i,
+    label: "specific_year",
+  },
+  {
+    re: /\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan\.?|Feb\.?|Mar\.?|Apr\.?|Jun\.?|Jul\.?|Aug\.?|Sep\.?|Sept\.?|Oct\.?|Nov\.?|Dec\.?),?\s+(?:\d{1,2}(?:\s*[-–—]\s*\d{1,2})?(?:st|nd|rd|th)?,?\s+)?(?:1[0-9]|20|21|22|23)\d{2}\b/i,
+    label: "specific_year",
+  },
+  {
+    re: /\b(?:1[0-9]|20|21|22|23)\d{2}\b(?!\s*(?:m|km|mm|cm|ft|feet|met(?:er|re)s?|years?|yrs?|ka|ma|kg|g\b|%|°|°c|km2|km²|m2|m²|s|pa|hpa|mb|bar|w|kw|mw|gw|j|cal|days?|hours?|hr|minutes?|seconds?|tons?|t|m\/s|km\/h|knots?|kt|m3|m³|km3|km³|million|billion|trillion)\b)\s+(?:[A-Za-z][A-Za-z0-9'’.-]*\s+){0,4}(?:tsunami|earthquake|eruption|hurricane|typhoon|cyclone|storm|derecho|tornado|flood|drought|heatwave|wildfire|oil\s+spill|spill|disaster|accident|event|incident|law|act|agreement|treaty|survey|expedition|war|battle|famine|epidemic|pandemic|crisis|case|study|report|assessment|review|paper|publication|census|campaign|measurement)\b/i,
+    label: "specific_year",
+  },
+  {
+    re: /\b(?:januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december|voorjaar|lente|zomer|najaar|herfst|winter)\s+(?:van\s+|in\s+|uit\s+|tot\s+)?(?:1[0-9]|20|21|22|23)\d{2}\b/i,
+    label: "specific_year",
+  },
+  {
+    re: /\b(?:janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre|printemps|été|ete|automne|hiver)\s+(?:de\s+|du\s+|en\s+|au\s+|jusqu[e']\s*)?(?:1[0-9]|20|21|22|23)\d{2}\b/i,
+    label: "specific_year",
+  },
+  {
+    re: /\b(?:Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Frühling|Fruehling|Sommer|Herbst|Winter)\s+(?:im\s+|in\s+|von\s+|bis\s+)?(?:1[0-9]|20|21|22|23)\d{2}\b/i,
+    label: "specific_year",
+  },
+  {
+    re: /\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|primavera|verano|otoño|invierno|gennaio|febbraio|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|primavera|estate|autunno|inverno|janeiro|fevereiro|março|marco|abril|maio|junho|julho|setembro|outubro|novembro|dezembro|verão|verao|outono)\s+(?:de\s+|del\s+|di\s+|do\s+|da\s+|van\s+|von\s+|en\s+|im\s+|in\s+)?(?:1[0-9]|20|21|22|23)\d{2}\b/i,
+    label: "specific_year",
+  },
+  {
+    re: /\b(?:RCP|SSP)\s*\d(?:\.\d)?\b/i,
+    label: "future_scenario",
+  },
+  {
+    re: /\b(?:21st|22nd|23rd)\s+century\b|(?:21|22|23)\s*(?:世纪|世紀)/i,
+    label: "future_scenario",
+  },
+  {
+    re: /(?:预测|預測|预计|預計|情景|情境|未来|未來|到|至|截止|截至)[^。！？\n]{0,60}(?:2[1-3]\d{2})\s*年/,
+    label: "future_scenario",
+  },
+  {
+    re: /\b(?:by|to|until|through|for|in|during)\s+(?:the\s+year\s+)?(?:21|22|23)\d{2}\b/i,
+    label: "future_scenario",
+  },
+  {
+    re: /\b(?:21|22|23)\d{2}\b(?!\s*(?:m|km|mm|cm|ft|feet|met(?:er|re)s?|years?|yrs?|ka|ma|kg|g\b|%|°|°c|km2|km²|m2|m²|s|pa|hpa|mb|bar|w|kw|mw|gw|j|cal|days?|hours?|hr|minutes?|seconds?|tons?|t|m\/s|km\/h|knots?|kt|m3|m³|km3|km³|million|billion|trillion)\b)\s+(?:scenarios?|projections?|outlook|pathways?|emissions?|warming|temperature|sea[- ]level|ice|climate)\b/i,
+    label: "future_scenario",
   },
   {
     re: /^(?:which|what)\s+(?:organization|organisation|agency|institution|company|report|study)\b/i,
@@ -271,11 +338,35 @@ const HISTORICAL_EVENT_PATTERNS = [
     label: "organization_history",
   },
   {
-    re: /\b(?:1[89]|20)\d{2}\b\s+(?:tsunami|earthquake|eruption|storm|hurricane|typhoon|cyclone|disaster|accident|event|incident|war|crisis|battle|flood|drought|heatwave|wildfire)\b/i,
+    re: /\b(?:founding|establishing|establishment|creation|forming|formation|organizing|organisation)\b[^?]{0,80}\b(?:agenc(?:y|ies)|services?|offices?|administrations?|departments?|corps|cent(?:er|re)s?|organizations?|programs?)\b/i,
+    label: "organization_history",
+  },
+  {
+    re: /\b(?:resolution|order|charter|act)\b[^?]{0,80}\b(?:establish|establishing|established|founded|created|formed|approved|required)\b[^?]{0,40}\b(?:agenc(?:y|ies)|services?|offices?|administrations?|departments?|corps|cent(?:er|re)s?|organizations?|programs?)\b/i,
+    label: "organization_history",
+  },
+  {
+    re: /\b(?:agenc(?:y|ies)|services?|offices?|administrations?|departments?|corps|cent(?:er|re)s?|organizations?|programs?)\b[^?]{0,60}\b(?:assigned|placed|housed|transferred|moved|attached)\b[^?]{0,60}\b(?:secretary|war|department|corps|under|agency|service|office)\b/i,
+    label: "organization_history",
+  },
+  {
+    re: /\b(?:NWS|NOAA|NHC|NCEP|National\s+Weather\s+Service|National\s+Hurricane\s+Center|weather\s+service|forecast\s+office|warning\s+cent(?:er|re)|meteorological\s+agency)\b[^?]{0,80}\b(?:assigned|placed|housed|transferred|moved|founded|established|created|formed|first\s+name|founding|history|origins?)\b/i,
+    label: "organization_history",
+  },
+  {
+    re: /\b(?:first|original|initial)\s+name\b[^?]{0,60}\b(?:NWS|NOAA|NHC|NCEP|National|Weather|Meteorological|Tsunami|agenc(?:y|ies)|services?|offices?|administrations?|departments?|corps|cent(?:er|re)s?|organizations?|programs?)\b/i,
+    label: "organization_history",
+  },
+  {
+    re: /\bwho\s+(?:made|took|conducted|performed|established|founded|created)\s+the\s+first\b[^?]{0,80}\b(?:observations?|measurements?|forecasts?|warnings?|survey|expedition|agenc(?:y|ies)|services?|offices?)\b/i,
+    label: "organization_history",
+  },
+  {
+    re: /\b(?:1[0-9]|20|21|22|23)\d{2}\b(?!\s*(?:m|km|mm|cm|ft|feet|met(?:er|re)s?|years?|yrs?|ka|ma|kg|g\b|%|°|°c|km2|km²|m2|m²|s|pa|hpa|mb|bar|w|kw|mw|gw|j|cal|days?|hours?|hr|minutes?|seconds?|tons?|t|m\/s|km\/h|knots?|kt|m3|m³|km3|km³|million|billion|trillion)\b)\s+(?:[A-Za-z][A-Za-z0-9'’.-]*\s+){0,4}(?:tsunami|earthquake|eruption|storm|hurricane|typhoon|cyclone|derecho|disaster|accident|event|incident|war|crisis|battle|flood|drought|heatwave|wildfire|oil\s+spill|spill|law|act|agreement|treaty|survey|expedition|study|report|assessment)\b/i,
     label: "specific_year_event",
   },
   {
-    re: /\b(?:established|founded|created|formed|built|opened|launched)\b\s+(?:on|in|after|following|during)\s+[^.]{0,120}\b(?:1[89]|20)\d{2}\b/i,
+    re: /\b(?:established|founded|created|formed|built|opened|launched)\b\s+(?:on|in|after|following|during)\s+[^.]{0,120}\b(?:1[0-9]|20|21|22|23)\d{2}\b/i,
     label: "specific_year_event",
   },
   {
@@ -366,21 +457,73 @@ function organizationIsTitleSubject(phrase, titleHay) {
 }
 
 /**
- * Organization / agency as actor: functions, services, coverage, operations.
- * Exempts articles whose own title/aliases name the organization.
+ * Organization / agency as actor: definitions, functions, services, coverage,
+ * operations, roles and history. The earlier "article is about the
+ * organization" exemption let HR/role/organization-history QAs through; the
+ * current policy only keeps treaty/regulation clause questions on instrument
+ * pages (the treaty exception is supplied by the QA filter context).
  */
+function orgReferencePhrases(text) {
+  const out = [];
+  for (const re of ORGANIZATION_REFERENCE_PATTERNS) {
+    for (const phrase of regexMatches(re, text)) out.push(phrase);
+  }
+  return out;
+}
+
+function isDefinitionalQuestionText(q) {
+  return /^\s*(?:what|which|who)\s+(?:is|are|was|were)\b|^\s*(?:什么是|什麼是|何為|何为|何谓|何謂)/i.test(String(q || ""));
+}
+
 function checkOrganizationActor(text, context = {}) {
-  const t = String(text || "");
-  if (!t) return { ok: true, hits: [] };
-  if (!ORGANIZATION_ACTOR_PATTERNS.some((re) => re.test(t))) return { ok: true, hits: [] };
+  const q = String(text || "");
+  const a = String(context.answer || "");
+  if (!q && !a) return { ok: true, hits: [] };
   const titleHay = [context.title, ...(Array.isArray(context.aliases) ? context.aliases : [])]
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
-  for (const re of ORGANIZATION_REFERENCE_PATTERNS) {
-    const matches = regexMatches(re, t);
-    for (const phrase of matches) {
-      if (organizationIsTitleSubject(phrase, titleHay)) continue;
+  const treatyIdentity = context.isTreaty === true;
+  const treatyClause = context.isTreaty === true && context.isClause === true;
+  // Definition of a named agency/office is organizational, not scientific
+  // knowledge. Keep treaty identity definitions (e.g. "What is ACCOBAMS?").
+  const qRefs = q ? orgReferencePhrases(q) : [];
+  if (q && qRefs.length && isDefinitionalQuestionText(q) && !treatyIdentity) {
+    return { ok: false, hits: ["organization_definition"] };
+  }
+  const orgPage =
+    context.pageTypes &&
+    Array.isArray(context.pageTypes.types) &&
+    context.pageTypes.types.includes("org_definition_page");
+  if (
+    q &&
+    orgPage &&
+    !treatyClause &&
+    /\b(?:officer|manager|meteorologist|technician|analyst|assistant|hydrologist|forecaster|program\s+leader|specialist|supervisor|director|chief|coordinator|administrator|official|secretary|staff|personnel|employee)\b/i.test(q)
+  ) {
+    return { ok: false, hits: ["organization_actor"] };
+  }
+  if (q && ORGANIZATION_ACTOR_PATTERNS.some((re) => re.test(q))) {
+    for (const re of ORGANIZATION_REFERENCE_PATTERNS) {
+      const matches = regexMatches(re, q);
+      for (const phrase of matches) {
+        if (treatyClause && organizationIsTitleSubject(phrase, titleHay)) continue;
+        return { ok: false, hits: ["organization_actor"] };
+      }
+    }
+  }
+  // Answer-level guard: only when the explicit grammatical subject is the
+  // organization and its predicate is an agency/service action. An institution
+  // mentioned as a standardizing body or data source deep in a scientific
+  // sentence must not be rejected.
+  if (a) {
+    const lead = a.slice(0, 300).trim();
+    for (const re of ORGANIZATION_REFERENCE_PATTERNS) {
+      const m = lead.match(re);
+      if (!m || m.index > 4) continue;
+      const rest = lead.slice(m.index + m[0].length);
+      if (!/^\s*(?:\([A-Z][A-Za-z0-9.\-]{1,12}\))?\s*(?:also\s+)?(?:provides?|issues?|covers?|serves?|monitors?|forecasts?|warns?|predicts?|tracks?|operates?|manages?|maintains?|collects?|reports?|publishes?|prepares?|coordinates?|disseminates?|functions?|roles?|responsibilities?|duties?|tasks?|missions?|services?|activities?|operations?|purpose|mandate)\b/i.test(rest)) continue;
+      if (treatyClause && organizationIsTitleSubject(m[0], titleHay)) continue;
       return { ok: false, hits: ["organization_actor"] };
     }
   }
@@ -420,6 +563,11 @@ function checkStability(text) {
     if (p.re.test(t)) hits.push(p.label);
   }
   return { ok: hits.length === 0, hits: [...new Set(hits)] };
+}
+
+/** Month + day/range + year (e.g. "July 4-5, 1999") — a dated historical case. */
+function hasMonthDayYearEvent(text) {
+  return /\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan\.?|Feb\.?|Mar\.?|Apr\.?|Jun\.?|Jul\.?|Aug\.?|Sep\.?|Sept\.?|Oct\.?|Nov\.?|Dec\.?),?\s+(?:\d{1,2}(?:\s*[-–—]\s*\d{1,2})?(?:st|nd|rd|th)?,?\s+)?(?:1[0-9]|20|21|22|23)\d{2}\b/i.test(String(text || ""));
 }
 
 function wordTokens(s) {
@@ -500,6 +648,7 @@ module.exports = {
   normalizeMathDelimiters,
   explicitSubject,
   checkStability,
+  hasMonthDayYearEvent,
   checkOrganizationActor,
   checkHistoricalEvent,
   checkCourseMeta,

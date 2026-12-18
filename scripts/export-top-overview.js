@@ -9,7 +9,12 @@
  *
  * 用法：
  *   node scripts/export-top-overview.js [--root DIR] [--max-per-wiki 15]
+ *        [--max-per-collection "costal wiki=45"|'{"costal wiki":45}']
  *        [--selection FILE]（按指定条目清单输出，用于回归固定同一批条目）
+ *
+ * --max-per-collection 仅覆盖显式指定 collection 的上限，未指定的 collection 仍用 --max-per-wiki。
+ * 与 --selection 同用时，若该 collection 的已选条目少于上限，保留已选条目并从其余 eligible
+ * 条目中按均匀步长补足到上限；未显式覆盖的 collection 仍保持原 --selection 行为不变。
  */
 
 const fs = require("fs");
@@ -26,9 +31,61 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--help" || a === "-h") args.help = true;
-    else if (a.startsWith("--")) args[a.slice(2)] = argv[++i];
+    else if (a.startsWith("--")) {
+      const eq = a.indexOf("=");
+      if (eq > 2) args[a.slice(2, eq)] = a.slice(eq + 1);
+      else args[a.slice(2)] = argv[++i];
+    }
   }
   return args;
+}
+
+/**
+ * 解析 --max-per-collection：
+ *   - "costal wiki=45"（可用逗号/分号分隔多个 collection=上限）
+ *   - JSON 对象字符串 '{"costal wiki":45}'
+ *   - 或指向上述 JSON 对象的文件路径
+ * 返回 { collectionName: positiveInteger }。
+ */
+function parseMaxPerCollection(raw) {
+  if (raw == null || String(raw).trim() === "") return {};
+  let text = String(raw).trim();
+  const looksLikeJson = text.startsWith("{") || text.startsWith("[");
+  if (!looksLikeJson && !text.includes("=")) {
+    const file = path.resolve(text);
+    if (fs.existsSync(file)) text = fs.readFileSync(file, "utf8").trim();
+  }
+  const out = {};
+  const add = (name, value) => {
+    const key = String(name == null ? "" : name).trim();
+    const n = Number(value);
+    if (!key) throw new Error("--max-per-collection 缺少 collection 名称");
+    if (!Number.isInteger(n) || n < 1) {
+      throw new Error(`--max-per-collection 上限必须是正整数: ${key}=${value}`);
+    }
+    out[key] = n;
+  };
+  if (text.startsWith("{") || text.startsWith("[")) {
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch (e) {
+      throw new Error("--max-per-collection JSON 解析失败: " + e.message);
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error('--max-per-collection JSON 必须是对象，例如 {"costal wiki":45}');
+    }
+    for (const [key, value] of Object.entries(parsed)) add(key, value);
+    return out;
+  }
+  for (const part of text.split(/[;,]/)) {
+    const item = part.trim();
+    if (!item) continue;
+    const eq = item.indexOf("=");
+    if (eq < 0) throw new Error(`--max-per-collection 格式应为 "collection=N" 或 JSON 对象: ${item}`);
+    add(item.slice(0, eq), item.slice(eq + 1));
+  }
+  return out;
 }
 
 function readJsonl(file) {
@@ -57,6 +114,20 @@ function pickEvenly(rows, k) {
   return out;
 }
 
+/**
+ * 已选条目 + 均匀补足：保留 --selection 选中的条目（按 eligible 顺序），
+ * 若少于上限，则从其余 eligible 条目中按均匀步长（pickEvenly）补足。
+ */
+function selectFromSelectionOrFill(eligible, wantedSet, limit) {
+  const selected = eligible.filter((x) => wantedSet.has(x.entry.source_file));
+  if (selected.length >= limit) {
+    return { chosen: selected.slice(0, limit), fromSelection: limit, filledEvenly: 0 };
+  }
+  const remaining = eligible.filter((x) => !wantedSet.has(x.entry.source_file));
+  const extra = pickEvenly(remaining, limit - selected.length);
+  return { chosen: selected.concat(extra), fromSelection: selected.length, filledEvenly: extra.length };
+}
+
 function buildAggregateEntry({ collection, qaDir, manifest, entry, rows }) {
   const mdDir = manifest.markdown_dir || (manifest.input_root ? path.join(manifest.input_root, "markdown") : "");
   const mdPath = mdDir && entry.source_file ? path.join(mdDir, entry.source_file) : "";
@@ -83,11 +154,26 @@ function buildAggregateEntry({ collection, qaDir, manifest, entry, rows }) {
 function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log("用法: node scripts/export-top-overview.js [--root DIR] [--max-per-wiki 15] [--selection FILE]");
+    console.log(
+      '用法: node scripts/export-top-overview.js [--root DIR] [--max-per-wiki 15] [--max-per-collection "costal wiki=45"|JSON] [--selection FILE]'
+    );
     return;
   }
   const root = path.resolve(String(args.root || DEFAULT_ROOT));
   const maxPerWiki = Math.max(1, Number(args["max-per-wiki"]) || DEFAULT_MAX_PER_WIKI);
+  let collectionOverrides;
+  try {
+    if (
+      Object.prototype.hasOwnProperty.call(args, "max-per-collection") &&
+      (args["max-per-collection"] == null || String(args["max-per-collection"]).trim() === "")
+    ) {
+      throw new Error('--max-per-collection 需要值，例如 "costal wiki=45" 或 JSON 对象');
+    }
+    collectionOverrides = parseMaxPerCollection(args["max-per-collection"]);
+  } catch (e) {
+    console.error("错误: " + e.message);
+    process.exit(1);
+  }
   let fixedSelection = null;
   if (args.selection) {
     const raw = JSON.parse(fs.readFileSync(path.resolve(String(args.selection)), "utf8"));
@@ -104,6 +190,7 @@ function main() {
 
   const aggregate = [];
   const perCollection = [];
+  const matchedOverrides = new Set();
   for (const collection of collections) {
     const qaDir = path.join(root, collection, "qa");
     const manifest = JSON.parse(fs.readFileSync(path.join(qaDir, "manifest.json"), "utf8"));
@@ -115,23 +202,46 @@ function main() {
       const rows = readJsonl(file);
       if (rows.length) eligible.push({ entry, rows });
     }
-    let chosen = pickEvenly(eligible, maxPerWiki);
+    const hasOverride = Object.prototype.hasOwnProperty.call(collectionOverrides, collection);
+    const limit = hasOverride ? collectionOverrides[collection] : maxPerWiki;
+    if (hasOverride) matchedOverrides.add(collection);
+    let chosen;
+    let selectionInfo = null;
     if (fixedSelection && fixedSelection[collection]) {
       const wanted = fixedSelection[collection]
         .map((x) => (typeof x === "string" ? x : x && (x.file || x.source_file)))
         .filter(Boolean);
       const wantedSet = new Set(wanted);
-      chosen = eligible.filter((x) => wantedSet.has(x.entry.source_file)).slice(0, maxPerWiki);
+      if (hasOverride) {
+        const picked = selectFromSelectionOrFill(eligible, wantedSet, limit);
+        chosen = picked.chosen;
+        selectionInfo = { selection_entries: picked.fromSelection, filled_evenly: picked.filledEvenly };
+      } else {
+        chosen = eligible.filter((x) => wantedSet.has(x.entry.source_file)).slice(0, limit);
+      }
+    } else {
+      chosen = pickEvenly(eligible, limit);
     }
     for (const item of chosen) {
       aggregate.push(buildAggregateEntry({ collection, qaDir, manifest, entry: item.entry, rows: item.rows }));
     }
     perCollection.push({
       collection,
+      max_entries: limit,
       eligible_entries: eligible.length,
       contributed_entries: chosen.length,
       contributed_qa: chosen.reduce((n, x) => n + x.rows.length, 0),
+      chosen_entries: chosen.map((x) => ({
+        file: x.entry.source_file,
+        title: x.entry.title,
+        qa: x.rows.length,
+      })),
+      ...(selectionInfo || {}),
     });
+  }
+  const unmatchedOverrides = Object.keys(collectionOverrides).filter((name) => !matchedOverrides.has(name));
+  if (unmatchedOverrides.length) {
+    console.error(`[warn] --max-per-collection 未匹配到任何 collection（已忽略）: ${unmatchedOverrides.join(", ")}`);
   }
 
   if (!aggregate.length) throw new Error(`没有可汇总的 wiki 结果：${root}`);
@@ -141,7 +251,20 @@ function main() {
     collection: "Wiki Collections",
     singleFile: true,
   });
-  console.log(JSON.stringify({ overview: out.indexPath, entries: out.entries, qa_total: out.qaTotal, max_per_wiki: maxPerWiki, collections: perCollection }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        overview: out.indexPath,
+        entries: out.entries,
+        qa_total: out.qaTotal,
+        max_per_wiki: maxPerWiki,
+        max_per_collection: collectionOverrides,
+        collections: perCollection,
+      },
+      null,
+      2
+    )
+  );
 }
 
 main();

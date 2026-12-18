@@ -38,7 +38,7 @@ const DEFAULT_MODEL = {
 };
 
 const DEFAULT_OPTIONS = {
-  language: "all", // all | en | nl | fr | zh
+  language: "en,zh", // comma-separated whitelist; "all" disables the filter
   includeDefinitions: true,
   includeLead: true,
   includeSections: true,
@@ -48,7 +48,7 @@ const DEFAULT_OPTIONS = {
   minSectionChars: 80,
   minTermChars: 30,
   maxAnswerChars: 3000, // 0 = 不拆分
-  maxQaPerArticle: 0, // 0 = 不限制
+  maxQaPerArticle: 40, // 0 = 不限制
   questionLanguage: "auto", // auto | en | nl | fr | zh
   maxParagraphChars: 1000, // 超长段落按句群切分为多块
   minDomainScore: 2, // 0=不过滤；3=海洋/海岸；2=气象气候及以上
@@ -132,8 +132,11 @@ function sanitizeSettings(incoming) {
   s.overwrite = !!s.overwrite;
   s.inputRoot = String(s.inputRoot || "").trim();
   s.outputDir = String(s.outputDir || "").trim();
-  if (!LANGS.includes(String(s.options.language || "").toLowerCase())) s.options.language = "all";
-  s.options.language = String(s.options.language).toLowerCase();
+  {
+    const raw = String(s.options.language || "en,zh").toLowerCase().replace(/\s+/g, "");
+    const parts = raw.split(",").filter(Boolean);
+    s.options.language = raw === "all" || (parts.length && parts.every((p) => LANGS.includes(p))) ? raw : "en,zh";
+  }
   if (!QUESTION_LANGS.includes(String(s.options.questionLanguage || "").toLowerCase())) s.options.questionLanguage = "auto";
   s.options.questionLanguage = String(s.options.questionLanguage).toLowerCase();
   for (const k of ["minDefinitionChars", "minLeadChars", "minSectionChars", "minTermChars"]) {

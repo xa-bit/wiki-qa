@@ -15,6 +15,9 @@ const path = require("path");
 const wiki = require("../server/wiki");
 const pipeline = require("../server/pipeline");
 const overview = require("../server/overview");
+const qaFilters = require("../server/qa-filters");
+const acronyms = require("../server/acronyms");
+const pageTypes = require("../server/page-types");
 
 let passed = 0;
 let failed = 0;
@@ -139,7 +142,7 @@ Un rapport de diagnostic sera produit sur l'état actuel et les tendances future
 `;
 
 console.log("== 合成：Definition / 导言 / 章节 / 噪声 ==");
-const a = wiki.extractWikiQAs(SYNTH, { fileStem: "Synthetic climate", relFile: "markdown/Synthetic climate.md" });
+const a = wiki.extractWikiQAs(SYNTH, { fileStem: "Synthetic climate", relFile: "markdown/Synthetic climate.md", collection: "Test Collection" });
 check("标题", a.title === "Synthetic climate", a.title);
 check("英文语言", a.language === "en", a.language);
 check("Definition QA", a.qas.some((q) => q.kind === "definition" && q.question === "What is Synthetic climate?"), JSON.stringify(a.qas.map((q) => q.question)));
@@ -151,7 +154,7 @@ check("图注与公式表不进答案", !a.qas.some((q) => /Fig\.|Formula|C~10~|
 check("裸 URL 不进答案", !a.qas.some((q) => /https?:\/\//.test(q.answer)));
 check("脚注标记移除", !a.qas.some((q) => /\^\[|\^\[/.test(q.answer)));
 check("定义框只给出一条 QA", a.qas.filter((q) => q.kind === "definition").length === 1, JSON.stringify(a.qas.map((q) => q.kind)));
-check("ID 稳定且带文件 hash", a.qas[0].id === "synthetic-climate-" + wiki.shortHash("markdown/Synthetic climate.md") + "-q1", a.qas[0].id);
+check("ID 稳定且带集合/文件 hash", a.qas[0].id === "synthetic-climate-" + wiki.shortHash("markdown/Synthetic climate.md|Test Collection") + "-q1", a.qas[0].id);
 check("QA 行无 thinking 字段", !hasKeyDeep(wiki.buildQaRows(a, { relFile: "markdown/Synthetic climate.md" }), /think/i));
 const row = wiki.buildQaRows(a, { relFile: "markdown/Synthetic climate.md" })[0];
 check("QA 行含来源与 URL", row.source && row.source.page_url === "https://example.org/wiki/Synthetic_climate" && row.source.revid === 12345 && row.source.markdown_file === "markdown/Synthetic climate.md", JSON.stringify(row.source));
@@ -244,7 +247,15 @@ check(
   !fmt.checkOrganizationActor("What are the main functions of the U.S. tsunami warning centers?", { title: "Detection, Warning, and Forecasting" }).ok &&
     !fmt.checkOrganizationActor("Which regions does the National Tsunami Warning Center (NTWC) provide tsunami messages for?", { title: "Detection, Warning, and Forecasting" }).ok
 );
-check("稳定性门禁：机构作为文章主体时豁免", fmt.checkOrganizationActor("What are the main functions of the National Tsunami Warning Center?", { title: "National Tsunami Warning Center" }).ok);
+check(
+  "稳定性门禁：机构定义/职能不再按文章主体豁免",
+  !fmt.checkOrganizationActor("What are the main functions of the National Tsunami Warning Center?", { title: "National Tsunami Warning Center" }).ok &&
+    !fmt.checkOrganizationActor("What is the National Weather Service?", { title: "National Weather Service" }).ok
+);
+check(
+  "稳定性门禁：机构页面上的非机构科学问题不误伤",
+  fmt.checkOrganizationActor("What is a pilot balloon used to determine?", { title: "National Weather Service" }).ok
+);
 check(
   "稳定性门禁：历史/成立事件被拒",
   !fmt.checkHistoricalEvent("What event led to the establishment of the Pacific Tsunami Warning Center in Hawaii?").ok &&
@@ -262,6 +273,97 @@ const para = require("../server/paragraphs");
 check("段落过滤：短过渡段落被跳过", para.shouldKeepParagraph("This article introduces the topic.", { kind: "section", category: "general", minChars: 80 }) === false);
 check("段落过滤：短但承载监管事实的段落保留", para.shouldKeepParagraph("Included in the OSPAR list of substances of priority action", { kind: "section", category: "regulation", minChars: 80 }) === true);
 
+console.log("\n== 新 QA 边界门禁 ==");
+check("数据访问：Argo 数据获取总述保留", qaFilters.checkDataAccess("Argo 数据获取方面有哪些重要特征？", "Argo 数据获取具有全球覆盖、免费开放等重要特征。").ok);
+check(
+  "数据访问：GDAC 洋区划分 / 每天多剖面文件数被拒",
+  !qaFilters.checkDataAccess("GDAC 洋区划分是什么？", "GDAC 按洋区划分。").ok &&
+    !qaFilters.checkDataAccess("每天生成多少个多剖面文件？", "每天生成多个多剖面文件。").ok
+);
+check(
+  "站点实测：Papa 站温盐被拒 vs 区域海表温度保留",
+  !qaFilters.checkSiteObservation("阿拉斯加湾 Papa 海洋站的海表温度和盐度是多少？", "Papa 站海表温度约 15°C，盐度约 34 psu。").ok &&
+    qaFilters.checkSiteObservation("北太平洋平均海表温度是多少？", "北太平洋平均海表温度约 15°C。").ok
+);
+check(
+  "公式/文献/插图：编号公式、Who is credited、颜色图例被拒，概念问题保留",
+  !qaFilters.checkFormulaReference("式（17）是什么？", "式（17）为准地转方程。").ok &&
+    qaFilters.checkFormulaReference("What is the continuity equation?", "The continuity equation expresses mass conservation.").ok &&
+    !qaFilters.checkLiteratureCredit("Who is credited with tracing the origin of the Coriolis effect?", "Gaspard-Gustave de Coriolis is credited.").ok &&
+    !qaFilters.checkFigureDependency("What does the light green shading on the 500 mb chart indicate?", "Light green shading indicates rising air.").ok &&
+    qaFilters.checkFigureDependency("What is a T–S diagram?", "A T–S diagram plots temperature against salinity.").ok
+);
+check(
+  "政策行政：人口问题被拒、北极熊捕猎生态问题不误伤、条约条款保留",
+  !qaFilters.checkPolicyAdminTopic("How many people inhabit Bricqueville-sur-Mer?", "Bricqueville-sur-Mer is inhabited by 1,169 people.").ok &&
+    qaFilters.checkPolicyAdminTopic("海冰縮減如何影響北極熊捕獵海豹？", "海冰縮減使北極熊更難捕獵海豹。").ok &&
+    qaFilters.checkPolicyAdminTopic("What obligations does ACCOBAMS establish for its Parties?", "Parties must take coordinated measures.", {
+      title: "ACCOBAMS",
+      aliases: ["Agreement on the Conservation of Cetaceans in the Black Sea Mediterranean Sea and Contiguous Atlantic Area"],
+    }).ok
+);
+check(
+  "产品规格：NHC 产品字段被拒、热带低压风速定义保留",
+  !qaFilters.checkProductOrResource("What wind radii categories are used in a Tropical Cyclone Forecast/Advisory?", "Wind radii categories are ...").ok &&
+    qaFilters.checkProductOrResource("What wind speed range defines the tropical depression stage of a cyclone?", "Tropical depressions have maximum sustained winds of 38 mph or less.").ok
+);
+check(
+  "复合问句：and how 被拒、单一列表目标保留",
+  !qaFilters.checkCompoundQuestion("What is the tidal force and how does it arise?").ok &&
+    qaFilters.checkCompoundQuestion("What are perigee and apogee?").ok
+);
+const gmCtx = { title: "Artificial neural network", aliases: ["ANN"], domain: { general_method: true } };
+check(
+  "通用方法域：ANN 主定义保留、无海洋语境训练/验证问题被拒",
+  qaFilters.checkGeneralMethodRelevance("What is an artificial neural network?", "An artificial neural network is a computing system inspired by biological neural networks.", { ...gmCtx, isMainDefinition: true }).ok &&
+    !qaFilters.checkGeneralMethodRelevance("What is the difference between training and validation data?", "Training data fit the model and validation data evaluate it.", gmCtx).ok
+);
+const acSrc = "The World Meteorological Organization (WMO) coordinates the Global Telecommunication System (GTS).";
+const acAns = acronyms.expandAcronymsFromSource("WMO coordinates the GTS.", acSrc, "en");
+check(
+  "缩写：WMO/GTS 首现全称展开且复核通过",
+  acAns.includes("World Meteorological Organization (WMO)") &&
+    acAns.includes("Global Telecommunication System (GTS)") &&
+    acronyms.checkAcronymsExpanded("What is the role of WMO in GTS?", acAns, acSrc, "en").ok,
+  acAns
+);
+check(
+  "页面类型：Quiz/行政区域硬拒绝、ACCOBAMS 保留",
+  pageTypes.detectPageTypes({ title: "Quiz Analysis Testing", lead: "Test your knowledge.", body: "Question 1 ..." }).hardReject &&
+    pageTypes.detectPageTypes({ title: "Bricqueville-sur-Mer", lead: "Bricqueville-sur-Mer is a commune with 1,169 inhabitants.", body: "Population 1,169." }).hardReject &&
+    !pageTypes.detectPageTypes({ title: "ACCOBAMS", lead: "ACCOBAMS is a cooperation agreement for the conservation of cetaceans.", body: "Parties shall take coordinated measures." }).hardReject
+);
+check(
+  "问题格式：作者年份/et al./编号公式被拒",
+  !fmt.formatQuestion("What did Larson et al. (2003) find?").ok && !fmt.formatQuestion("What does 式（17） describe?").ok
+);
+check("中文简繁：繁体源文中的简体回答被拒", !wiki.checkChineseScript("这个问题使用简体中文回答。", wiki.detectChineseScript("這是一個繁體中文的問題，討論海洋與氣候。")).ok);
+check(
+  "中文简繁：可转换为文章主导字形",
+  wiki.checkChineseScript(
+    wiki.toTraditional("表面蒸发带走能量导致的降水如何影响地球长波辐射？"),
+    wiki.detectChineseScript("這是一個繁體中文的問題，討論海洋與氣候。")
+  ).ok &&
+    wiki.toSimplified("政府間氣候變化專門委員會") === "政府间气候变化专门委员会"
+);
+check(
+  "近重复：前缀扩展合并、x/y 分量保留",
+  wiki.isNearDuplicateQa(
+    { question: "What is the tidal force?", answer: "The tidal force is the differential gravitational force that produces tides." },
+    { question: "What is the tidal force and how does it arise?", answer: "The tidal force is the differential gravitational force that produces tides; it arises from the difference in gravitational pull across Earth." }
+  ) &&
+    !wiki.isNearDuplicateQa(
+      { question: "地转风的 x 分量与位势高度 Φ 的关系是什么？", answer: "地转风的 x 分量满足 f0vg = ∂Φ/∂x，其中 f0 为科里奥利参数。" },
+      { question: "地转风的 y 分量与位势高度 Φ 的关系是什么？", answer: "地转风的 y 分量满足 f0ug = −∂Φ/∂y，其中 f0 为科里奥利参数。" }
+    )
+);
+check(
+  "主定义：中文简繁与单复数标题/问题可匹配",
+  wiki.isMainDefinitionQuestion("什麼是全球暖化在北極的影響？", ["全球暖化在北极的影响"]) &&
+    wiki.isMainDefinitionQuestion("全球暖化在北極的影響是什麼？", ["全球暖化在北极的影响"]) &&
+    wiki.isMainDefinitionQuestion("What are meddies?", ["meddy"])
+);
+
 console.log("\n== 合成：术语表 ==");
 const g = wiki.extractWikiQAs(GLOSSARY, { fileStem: "Definitions of example terms", relFile: "markdown/Definitions of example terms.md", options: { maxQaPerArticle: 5 } });
 check("术语表页面识别", g.stats.terms >= 3, JSON.stringify(g.stats));
@@ -269,11 +371,11 @@ check("词条 QA（What is …）", g.qas.some((q) => q.question === "What is Ab
 check("术语 A/S 分组不作为自定义问题", !g.qas.some((q) => /^What is A\?$/.test(q.question)));
 
 console.log("\n== 合成：荷兰语 / 法语 / 噪声条目 ==");
-const d = wiki.extractWikiQAs(DUTCH, { fileStem: "Voorbeeld", relFile: "markdown/Voorbeeld.md" });
+const d = wiki.extractWikiQAs(DUTCH, { fileStem: "Voorbeeld", relFile: "markdown/Voorbeeld.md", options: { language: "all" } });
 check("荷兰语检测", d.language === "nl", d.language);
 check("荷兰语定义问题", d.qas.some((q) => q.question === "Wat is Voorbeeld?"), JSON.stringify(d.qas.map((q) => q.question)));
 check("荷兰语章节问题（自含）", d.qas.some((q) => /verspreiding/i.test(q.question) && q.question.includes("Voorbeeld")), JSON.stringify(d.qas.map((q) => q.question)));
-const f = wiki.extractWikiQAs(FRENCH, { fileStem: "Exemple", relFile: "markdown/Exemple.md" });
+const f = wiki.extractWikiQAs(FRENCH, { fileStem: "Exemple", relFile: "markdown/Exemple.md", options: { language: "all" } });
 check("法语检测", f.language === "fr", f.language);
 check("法语章节问题（自含）", f.qas.length >= 2 && f.qas.every((q) => !/article|texte|passage/i.test(q.question)), JSON.stringify(f.qas.map((q) => q.question)));
 const n = wiki.extractWikiQAs(NOISE_ONLY, { fileStem: "Temp Main Page", relFile: "markdown/Temp Main Page.md" });
@@ -374,6 +476,37 @@ const ZH_CAP_MD = `<!-- 来源: 维基百科（中文） · https://zh.wikipedia
 `;
 const zc = wiki.extractWikiQAs(ZH_CAP_MD, { fileStem: "副热带高压", relFile: "markdown/副热带高压.md" });
 check("清洗：中文图注不进入 QA", zc.qas.length === 1 && zc.qas.every((q) => !/在这张|自水面下|高度图/.test(q.answer)), JSON.stringify(zc.qas.map((q) => q.answer)));
+const ZH_LEGEND_CAP_MD = `<!-- 来源: 维基百科（中文） · https://zh.wikipedia.org/wiki/Argo计划 · 抓取: 2026-12-16 -->
+
+# Argo计划
+
+截至2016年4月Argo大洋观测网浮标分布，颜色编码代表拥有浮标的国家。
+
+**Argo** 是一个海洋观测系统的名称，可为气候、天气、海洋学及渔业研究提供实时海洋观测数据。
+`;
+const zl = wiki.prepareArticle(ZH_LEGEND_CAP_MD, { fileStem: "Argo计划", relFile: "markdown/Argo计划.md", collection: "中文维基百科", options: {} });
+check(
+  "清洗：图例/颜色编码图注不占导言与主定义目标",
+  zl.segments[0] && !/颜色编码/.test(zl.segments[0].text) && /海洋观测系统的名称/.test(zl.segments[0].text) && zl.segments[0].mainDefinitionTarget === true,
+  JSON.stringify(zl.segments.slice(0, 2).map((s) => s.text.slice(0, 80)))
+);
+const ZH_NAVBOX_MD = `<!-- 来源: 维基百科（中文） · https://zh.wikipedia.org/wiki/全球暖化在北极的影响 · 抓取: 2026-12-16 -->
+
+# 全球暖化在北极的影响
+
+北極冰層覆蓋區域縮小後的面積（2012年，上圖）與1984年（下圖）的比較。 系列條目
+展開背景
+* 歸因
+* 影響
+
+全球變暖在北極的影響是指北極地區氣候變暖所帶來的環境與社會後果。這些影響包括海冰減少、永久凍土融化、生態系統改變以及對當地居民生活的衝擊，並進一步影響全球氣候系統與極地生態平衡。
+`;
+const zn = wiki.prepareArticle(ZH_NAVBOX_MD, { fileStem: "全球暖化在北极的影响", relFile: "markdown/全球暖化在北极的影响.md", collection: "中文维基百科", options: {} });
+check(
+  "清洗：中文系列导航框不占导言与主定义目标",
+  zn.segments[0] && !/系列條目|展開背景/.test(zn.segments[0].text) && /全球變暖在北極的影響是指/.test(zn.segments[0].text) && zn.segments[0].mainDefinitionTarget === true,
+  JSON.stringify(zn.segments.slice(0, 2).map((s) => s.text.slice(0, 100)))
+);
 const fixedSpaces = wiki.cleanWikiLines(["The outer layer is skin.The next layer is dermis.", "Bones include skeletons.Atmospheric pressure affects it."]);
 check("清洗：句号后缺失空格修复", fixedSpaces.includes("skin. The") && fixedSpaces.includes("skeletons. Atmospheric"), fixedSpaces);
 const AMS_LOST_MD = `<!-- 来源: AMS Glossary of Meteorology · https://glossary.ametsoc.org/wiki/absolute_angular_momentum/ · 抓取: 2026-12-16 -->
@@ -425,7 +558,7 @@ check(
 );
 
 console.log("\n== 选项 / 长答案 / 语言强制 ==");
-const forced = wiki.extractWikiQAs(DUTCH, { fileStem: "Voorbeeld", relFile: "markdown/Voorbeeld.md", options: { questionLanguage: "en" } });
+const forced = wiki.extractWikiQAs(DUTCH, { fileStem: "Voorbeeld", relFile: "markdown/Voorbeeld.md", options: { questionLanguage: "en", language: "all" } });
 check("强制英文问题（答案仍为原文）", forced.qas.some((q) => q.question.startsWith("What is ")), JSON.stringify(forced.qas.map((q) => q.question)));
 const onlyDef = wiki.extractWikiQAs(SYNTH, { fileStem: "Synthetic climate", relFile: "markdown/Synthetic climate.md", options: { includeSections: false, includeLead: false } });
 check("可关闭章节/导言，只留定义", onlyDef.qas.length >= 1 && onlyDef.qas.every((q) => q.kind === "definition"), JSON.stringify(onlyDef.qas.map((q) => q.kind)));
@@ -527,6 +660,9 @@ Ocean mixing transfers heat and salt between water masses in the ocean.
         question: "What do ocean mixing processes transfer between water masses?",
         answer: "Ocean mixing transfers heat and salt between water masses.",
         evidence_quotes: ["Ocean mixing transfers heat and salt between water masses in the ocean."],
+        knowledge_type: "mechanism",
+        time_sensitivity: "stable",
+        subject: "Ocean mixing",
         reason: "",
       });
     }
@@ -535,6 +671,9 @@ Ocean mixing transfers heat and salt between water masses in the ocean.
       question: "What does ocean mixing transfer between water masses?",
       answer: "high volumes of heat and salt are transferred between water masses.",
       evidence_quotes: ["Ocean mixing transfers heat and salt between water masses in the ocean."],
+      knowledge_type: "mechanism",
+      time_sensitivity: "stable",
+      subject: "Ocean mixing",
       reason: "",
     });
   };
@@ -559,6 +698,8 @@ Ocean mixing transfers heat and salt between water masses in the ocean.
         answerable: true,
         timeless: true,
         non_trivial: true,
+        scientific_knowledge: true,
+        natural_language: true,
         question_quality: 4,
         answer_quality: 4,
         reject_reason: "",
@@ -620,6 +761,8 @@ Ocean mixing transfers heat and salt between water masses in the ocean.
         answerable: true,
         timeless: false,
         non_trivial: true,
+        scientific_knowledge: true,
+        natural_language: true,
         question_quality: 3,
         answer_quality: 3,
         reject_reason: "time specific event",
@@ -655,6 +798,162 @@ Ocean mixing transfers heat and salt between water masses in the ocean.
     llmJudgeReject.qas.length === 0 && (llmJudgeReject.rejectedParagraphs || []).some((r) => /^llm_judge_not_timeless/.test(r.reason)),
     JSON.stringify(llmJudgeReject.rejectedParagraphs)
   );
+
+  // Fail-closed checks for missing metadata on otherwise valid items.
+  llmClient.chatCompletion = async () =>
+    JSON.stringify({
+      answerable: true,
+      items: [
+        {
+          question: "What do ocean mixing processes transfer between water masses?",
+          answer: "Ocean mixing transfers heat and salt between water masses.",
+          evidence_quotes: ["Ocean mixing transfers heat and salt between water masses in the ocean."],
+          knowledge_type: "mechanism",
+          subject: "Ocean mixing",
+        },
+      ],
+      reason: "",
+    });
+  const llmMissingTime = await llmQa.extractWikiQAsLlm(LLM_MD, { fileStem: "Ocean mixing", relFile: "markdown/Ocean mixing.md" }, {
+    enabled: true,
+    generator: { endpoint: "http://mock/v1", modelId: "mock-gen" },
+    concurrency: 1,
+    retries: 0,
+    verify: false,
+    fallbackToRules: false,
+  });
+  check(
+    "LLM 层：time_sensitivity 缺失 fail-closed",
+    llmMissingTime.qas.length === 0 &&
+      llmMissingTime.llm &&
+      llmMissingTime.llm.timeSensitivityRejected === 1 &&
+      (llmMissingTime.rejectedParagraphs || []).some((r) => /^llm_missing_time_sensitivity/.test(r.reason)),
+    JSON.stringify({ qas: llmMissingTime.qas, llm: llmMissingTime.llm, rejected: llmMissingTime.rejectedParagraphs })
+  );
+  const validOceanItem = {
+    question: "What do ocean mixing processes transfer between water masses?",
+    answer: "Ocean mixing transfers heat and salt between water masses.",
+    evidence_quotes: ["Ocean mixing transfers heat and salt between water masses in the ocean."],
+    knowledge_type: "mechanism",
+    time_sensitivity: "stable",
+    subject: "Ocean mixing",
+  };
+  llmClient.chatCompletion = async (_cfg, prompt) => {
+    if (/Strict QA Quality Reviewer/.test(prompt)) {
+      return JSON.stringify({
+        faithful: true,
+        self_contained: true,
+        answerable: true,
+        timeless: true,
+        non_trivial: true,
+        natural_language: true,
+        question_quality: 4,
+        answer_quality: 4,
+        reject_reason: "",
+      });
+    }
+    return JSON.stringify({ answerable: true, items: [validOceanItem], reason: "" });
+  };
+  const llmJudgeMissingField = await llmQa.extractWikiQAsLlm(LLM_MD, { fileStem: "Ocean mixing", relFile: "markdown/Ocean mixing.md" }, {
+    enabled: true,
+    generator: { endpoint: "http://mock/v1", modelId: "mock-gen" },
+    judge: { endpoint: "http://mock/v1", modelId: "mock-judge" },
+    concurrency: 1,
+    retries: 0,
+    verify: true,
+    fallbackToRules: false,
+  });
+  check(
+    "LLM 层：judge 布尔字段缺失 fail-closed",
+    llmJudgeMissingField.qas.length === 0 &&
+      llmJudgeMissingField.llm &&
+      llmJudgeMissingField.llm.judgeRejected === 1 &&
+      (llmJudgeMissingField.rejectedParagraphs || []).some((r) => /^llm_judge_missing_field: scientific_knowledge/.test(r.reason)),
+    JSON.stringify(llmJudgeMissingField.rejectedParagraphs)
+  );
+  llmClient.chatCompletion = async (_cfg, prompt) => {
+    if (/Strict QA Quality Reviewer/.test(prompt)) {
+      return JSON.stringify({
+        faithful: true,
+        self_contained: true,
+        answerable: true,
+        timeless: true,
+        non_trivial: true,
+        scientific_knowledge: true,
+        natural_language: true,
+        reject_reason: "",
+      });
+    }
+    return JSON.stringify({ answerable: true, items: [validOceanItem], reason: "" });
+  };
+  const llmJudgeMissingQuality = await llmQa.extractWikiQAsLlm(LLM_MD, { fileStem: "Ocean mixing", relFile: "markdown/Ocean mixing.md" }, {
+    enabled: true,
+    generator: { endpoint: "http://mock/v1", modelId: "mock-gen" },
+    judge: { endpoint: "http://mock/v1", modelId: "mock-judge" },
+    concurrency: 1,
+    retries: 0,
+    verify: true,
+    fallbackToRules: false,
+  });
+  check(
+    "LLM 层：judge 质量分缺失 fail-closed",
+    llmJudgeMissingQuality.qas.length === 0 &&
+      llmJudgeMissingQuality.llm &&
+      llmJudgeMissingQuality.llm.judgeRejected === 1 &&
+      (llmJudgeMissingQuality.rejectedParagraphs || []).some((r) => /^llm_judge_missing_quality/.test(r.reason)),
+    JSON.stringify(llmJudgeMissingQuality.rejectedParagraphs)
+  );
+  const defRoot = fs.mkdtempSync(path.join(os.tmpdir(), "wiki-qa-review-"));
+  fs.mkdirSync(path.join(defRoot, "markdown"), { recursive: true });
+  fs.writeFileSync(
+    path.join(defRoot, "markdown", "Ocean mixing.md"),
+    `<!-- 来源: wikitext/Ocean mixing.txt · https://example.org/wiki/Ocean_mixing -->
+
+# Ocean mixing
+
+Ocean mixing is the process that transfers heat and salt between water masses in the ocean.
+`,
+    "utf8"
+  );
+  const defInput = pipeline.resolveInput(defRoot);
+  llmClient.chatCompletion = async () =>
+    JSON.stringify({
+      answerable: true,
+      items: [
+        {
+          question: "What do ocean mixing processes transfer between water masses?",
+          answer: "Ocean mixing transfers heat and salt between water masses.",
+          evidence_quotes: ["Ocean mixing is the process that transfers heat and salt between water masses in the ocean."],
+          knowledge_type: "mechanism",
+          time_sensitivity: "stable",
+          subject: "Ocean mixing",
+        },
+      ],
+      reason: "",
+    });
+  const defItem = await pipeline.readEntryAsync(
+    defInput,
+    "Ocean mixing.md",
+    new Map(),
+    pipeline.defaultOptions(),
+    {
+      enabled: true,
+      generator: { endpoint: "http://mock/v1", modelId: "mock-gen" },
+      concurrency: 1,
+      retries: 0,
+      verify: false,
+      fallbackToRules: false,
+    }
+  );
+  llmClient.chatCompletion = origChat;
+  check(
+    "LLM 层：主定义缺失写入 reviewNeeded",
+    defItem.rows.length === 1 &&
+      (defItem.reviewNeeded || []).some((r) => r && (r.type === "missing_main_definition" || r.reason === "missing_main_definition")),
+    JSON.stringify(defItem.reviewNeeded)
+  );
+  fs.rmSync(defRoot, { recursive: true, force: true });
+  llmClient.chatCompletion = origChat;
 
   // 覆盖补全 pass：首轮只抽到 1 条，但该段有两个知识 cue，应再请求缺失项。
   const LLM_COV_MD = `<!-- 来源: wikitext/Ocean mixing.txt · https://example.org/wiki/Ocean_mixing -->
@@ -784,7 +1083,7 @@ const smallEntries = [1, 2, 3].map((n) => ({
 }));
 const packed = overview.buildOverviewParts({ entries: smallEntries, maxEntries: 2, maxChars: 60000 });
 check("每个 overview ≤2 个条目", packed.parts.length === 2 && packed.parts.every((p) => p.entries.length <= 2), JSON.stringify(packed.parts.map((p) => p.entries.length)));
-check("overview 默认容量常量", overview.MAX_ENTRIES_PER_OVERVIEW === 30 && overview.MAX_CHARS_PER_OVERVIEW === 150000, JSON.stringify({ e: overview.MAX_ENTRIES_PER_OVERVIEW, c: overview.MAX_CHARS_PER_OVERVIEW }));
+check("overview 默认容量常量", overview.MAX_ENTRIES_PER_OVERVIEW === 90 && overview.MAX_CHARS_PER_OVERVIEW === 450000, JSON.stringify({ e: overview.MAX_ENTRIES_PER_OVERVIEW, c: overview.MAX_CHARS_PER_OVERVIEW }));
 check("overview 高亮/转义工具", overview.escapeHtml("<x>") === "&lt;x&gt;" && overview.mdToHtml("**bold**").includes("<strong>bold</strong>"));
 
 console.log("\n== Overview 对齐布局 ==");
@@ -834,8 +1133,8 @@ async function realTests() {
   check("真实：默认输出目录为 /d/try/wiki/<集合>/qa 约定", /\/try\/wiki\/[^/]+\/qa$/.test(s.outputDir) || s.outputDir.endsWith(path.sep + "qa"), s.outputDir);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "wiki-qa-real-"));
   const r = await pipeline.processInput({ inputRoot: REAL_ROOT, outputDir: tmp, limit: 10, overwrite: true, writeCombined: true, log: () => {} });
-  check("真实：处理 10 条、9 个 QA 文件、52 QA（3,3' 领域过滤，A review 长段切分 12→15）", r.processedFiles === 10 && r.qaFiles === 9 && r.qaTotal === 52, JSON.stringify({ processed: r.processedFiles, files: r.qaFiles, total: r.qaTotal }));
-  check("真实：overview 索引 + 1 部", r.overview && r.overview.index === "overview.md" && r.overview.part_count === 1 && r.overview.qa_total === 52 && r.overview.entries === 9, JSON.stringify(r.overview));
+  check("真实：处理 10 条、8 个 QA 文件、50 QA（3,3' 领域过滤，AE-941 语言过滤，A review 长段切分 12→15）", r.processedFiles === 10 && r.qaFiles === 8 && r.qaTotal === 50, JSON.stringify({ processed: r.processedFiles, files: r.qaFiles, total: r.qaTotal }));
+  check("真实：overview 索引 + 1 部", r.overview && r.overview.index === "overview.md" && r.overview.part_count === 1 && r.overview.qa_total === 50 && r.overview.entries === 8, JSON.stringify(r.overview));
   check("真实：overview 分部文件存在", r.overview && r.overview.parts.every((f) => fs.existsSync(path.join(tmp, f))), JSON.stringify(r.overview && r.overview.parts));
   const ov1Path = path.join(tmp, "overview1.md");
   const ov1 = fs.existsSync(ov1Path) ? fs.readFileSync(ov1Path, "utf8") : "";
@@ -857,7 +1156,7 @@ async function realTests() {
   check("真实：化学条目定义 QA", byQ.has("What is 1,2-dichloroethane?") && byQ.has("What is 1,5,9-Cyclododecatriene (CDDT)?"), JSON.stringify([...byQ].slice(0, 5)));
   check("真实：章节/段落 QA", byQ.has("What is the environmental fate and persistence of 1,2-dichloroethane?") && byQ.has("What obligations does ACCOBAMS establish?"));
   check("真实：A review 导言 + 4 章节（长段切分后 15 QA）", rows.filter((x) => x.chunkName === "A review of biodiversity-ecosystem function research").length === 15, rows.filter((x) => x.chunkName.includes("A review")).length);
-  check("真实：荷兰语条目 AE-941 用荷兰语问题", rows.filter((x) => x.chunkName === "AE-941").length === 2 && rows.some((x) => x.question === "Wat is AE-941?"), JSON.stringify(rows.filter((x) => x.chunkName === "AE-941").map((x) => x.question)));
+  check("真实：荷兰语条目 AE-941 被 en/zh 语言白名单过滤", rows.filter((x) => x.chunkName === "AE-941").length === 0, rows.filter((x) => x.chunkName === "AE-941").length);
   check("真实：3,3' 被领域过滤为 0 QA", rows.filter((x) => x.chunkName.startsWith("3,3'")).length === 0, rows.filter((x) => x.chunkName.startsWith("3,3'")).length);
   check("真实：来源 URL/revid 保留", rows.every((x) => x.source && x.source.page_url && x.source.revid), JSON.stringify(rows[0].source));
   check("真实：标题/答案非空", rows.every((x) => x.question && x.answer && x.chunkName));
@@ -871,14 +1170,18 @@ async function realTests() {
   const mc = JSON.parse(fs.readFileSync(path.join(tmp, "manifest.json"), "utf8"));
   check("真实：manifest 记录 10 条与前 10 限制", mc.processed_files === 10 && mc.entries.length === 10 && mc.limit === 10, JSON.stringify({ processed: mc.processed_files, limit: mc.limit }));
   const skippedEntry = mc.entries.find((e) => e.title.startsWith("3,3'"));
+  const languageEntry = mc.entries.find((e) => e.title === "AE-941");
   check(
-    "真实：9 个条目有 QA，3,3' 记录领域过滤原因",
-    mc.entries.filter((e) => e.qa_count > 0).length === 9 &&
+    "真实：8 个条目有 QA，3,3' 记录领域过滤原因，AE-941 记录语言过滤原因",
+    mc.entries.filter((e) => e.qa_count > 0).length === 8 &&
       skippedEntry &&
       skippedEntry.qa_count === 0 &&
       skippedEntry.skip_reasons.some((x) => x.startsWith("domain_filtered:")) &&
       skippedEntry.domain &&
-      skippedEntry.domain.score === 0,
+      skippedEntry.domain.score === 0 &&
+      languageEntry &&
+      languageEntry.qa_count === 0 &&
+      languageEntry.skip_reasons.includes("language_filtered"),
     JSON.stringify({ zero: mc.entries.filter((e) => e.qa_count === 0).map((e) => [e.title, e.skip_reasons]), domain: skippedEntry && skippedEntry.domain })
   );
   const accEntry = mc.entries.find((e) => e.title === "ACCOBAMS");
@@ -889,7 +1192,7 @@ async function realTests() {
   );
   check(
     "真实：manifest 统计领域/拒绝原因/标签字段",
-    mc.domain_counts && mc.domain_counts["0:unrelated"] === 1 && typeof mc.rejection_reason_counts === "object" && typeof mc.knowledge_type_counts === "object" && typeof mc.time_sensitivity_counts === "object",
+    mc.domain_counts && mc.domain_counts["0:unrelated"] === 2 && typeof mc.rejection_reason_counts === "object" && typeof mc.knowledge_type_counts === "object" && typeof mc.time_sensitivity_counts === "object",
     JSON.stringify({ domain: mc.domain_counts, labels: mc.knowledge_type_counts })
   );
   fs.rmSync(tmp, { recursive: true, force: true });

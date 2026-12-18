@@ -1,0 +1,832 @@
+{
+  "generated_at": "2026-12-18T01:23:40.826Z",
+  "audit": "independent-qa-audit/v1",
+  "root": "/Users/xsc/d/try/wiki",
+  "scope": "all",
+  "collections": [
+    "AMS Glossary of Meteorology",
+    "COMET MetEd",
+    "NOAA JetStream",
+    "NOAA Resource Collections",
+    "costal wiki",
+    "中文维基百科"
+  ],
+  "totals": {
+    "manifests": 6,
+    "total_files": 5646,
+    "processed_entries": 3313,
+    "pending_entries": 2333,
+    "entries_with_qa": 2423,
+    "qa_total": 10427
+  },
+  "per_collection": {
+    "AMS Glossary of Meteorology": {
+      "entries": 2630,
+      "qa_entries": 1812,
+      "qa_files": 1812,
+      "qa_total": 3699,
+      "pending": 248,
+      "language": {
+        "en": 1812
+      },
+      "page_types": {
+        "none": 1812
+      }
+    },
+    "COMET MetEd": {
+      "entries": 311,
+      "qa_entries": 171,
+      "qa_files": 171,
+      "qa_total": 268,
+      "pending": 0,
+      "language": {
+        "en": 171
+      },
+      "page_types": {
+        "none": 171
+      }
+    },
+    "NOAA JetStream": {
+      "entries": 134,
+      "qa_entries": 125,
+      "qa_files": 125,
+      "qa_total": 1911,
+      "pending": 0,
+      "language": {
+        "en": 125
+      },
+      "page_types": {
+        "none": 124,
+        "product_spec_page": 1
+      }
+    },
+    "NOAA Resource Collections": {
+      "entries": 28,
+      "qa_entries": 23,
+      "qa_files": 23,
+      "qa_total": 322,
+      "pending": 0,
+      "language": {
+        "en": 23
+      },
+      "page_types": {
+        "none": 23
+      }
+    },
+    "costal wiki": {
+      "entries": 1829,
+      "qa_entries": 123,
+      "qa_files": 123,
+      "qa_total": 1724,
+      "pending": 1589,
+      "language": {
+        "en": 123
+      },
+      "page_types": {
+        "none": 123
+      }
+    },
+    "中文维基百科": {
+      "entries": 714,
+      "qa_entries": 169,
+      "qa_files": 169,
+      "qa_total": 2503,
+      "pending": 496,
+      "language": {
+        "zh": 166,
+        "en": 3
+      },
+      "page_types": {
+        "none": 169
+      }
+    }
+  },
+  "duplicates": {
+    "question_groups": 0,
+    "duplicate_question_rows": 0,
+    "cross_entry_groups": 0,
+    "cross_entry_rows": 0,
+    "cross_collection_groups": 0,
+    "cross_collection_rows": 0,
+    "within_entry_groups": 0,
+    "within_entry_rows": 0,
+    "duplicate_id_groups": 0,
+    "duplicate_id_rows": 0,
+    "near_duplicate_pairs_within_entry": 10,
+    "near_duplicate_samples": [
+      {
+        "entry": "AMS Glossary of Meteorology|convection-cell.md",
+        "q1": "What is a convection cell?",
+        "q2": "What is a convection cell, and how is it isolated?"
+      },
+      {
+        "entry": "AMS Glossary of Meteorology|net-terrestrial-radiation.md",
+        "q1": "What is net terrestrial radiation, also called net outgoing IR?",
+        "q2": "What is net terrestrial radiation?"
+      },
+      {
+        "entry": "中文维基百科|2007年千島群島地震.md",
+        "q1": "海嘯注意警報對應的海嘯波高大約是多少？",
+        "q2": "海嘯警報對應的海嘯波高大約是多少？"
+      },
+      {
+        "entry": "中文维基百科|Polar Class.md",
+        "q1": "PC 5 等级对应的冰况描述和世界气象组织海冰命名法中的冰厚度是什么？",
+        "q2": "PC 7 等级对应的冰况描述和世界气象组织海冰命名法中的冰厚度是什么？"
+      },
+      {
+        "entry": "中文维基百科|上近滨海帶.md",
+        "q1": "在1英尺深的水池中，波長1英尺的波浪能否引起底部水的運動？",
+        "q2": "在1英尺深的水池中，波長2英尺的波浪能否引起底部水的運動？"
+      },
+      {
+        "entry": "中文维基百科|关于气候变化的科学共识.md",
+        "q1": "全球科學界根據現有證據對氣候變化的主要根源達成了什麼共識？",
+        "q2": "全球科學界對氣候變化的主要根源達成什麼共識？"
+      },
+      {
+        "entry": "中文维基百科|北印度洋环流.md",
+        "q1": "北印度洋夏季盛行什么季风，洋流如何流动并形成何种环流？",
+        "q2": "北印度洋冬季盛行什么季风，洋流如何流动并形成何种环流？"
+      },
+      {
+        "entry": "中文维基百科|印度洋偶極.md",
+        "q1": "正偶極發生時，印度洋西側與東側的海面溫度及大氣對流分別有何變化？",
+        "q2": "負偶極發生時，印度洋西側與東側的海面溫度及大氣對流分別有何變化？"
+      },
+      {
+        "entry": "中文维基百科|国际标准大气.md",
+        "q1": "1976标准大气中，对流层顶的位势高度和层底温度是多少？",
+        "q2": "1976标准大气中，中间层顶的位势高度和层底温度是多少？"
+      },
+      {
+        "entry": "中文维基百科|鹽度.md",
+        "q1": "鹽度計算中，C(S, t, 0)表示什麼？",
+        "q2": "鹽度計算中，C(KCl, t, 0)表示什麼？"
+      }
+    ]
+  },
+  "main_definition": {
+    "entries_with_qa": 2423,
+    "first_is_main": 1131,
+    "first_is_title_definition_loose": 1555,
+    "main_later": 22,
+    "missing": 1270,
+    "missing_loose": 797,
+    "review_missing": 40,
+    "samples_missing": [
+      {
+        "entry": "AMS Glossary of Meteorology|absolute-instability.md",
+        "first": "What is absolute instability in the atmosphere, as defined by a superadiabatic lapse rate?",
+        "main": "(none)"
+      },
+      {
+        "entry": "AMS Glossary of Meteorology|absolute-temperature-extremes.md",
+        "first": "What is a climatological record of temperature extremes?",
+        "main": "(none)"
+      },
+      {
+        "entry": "AMS Glossary of Meteorology|absolute-temperature-scale.md",
+        "first": "What is the absolute temperature scale also known as?",
+        "main": "(none)"
+      },
+      {
+        "entry": "AMS Glossary of Meteorology|accretion.md",
+        "first": "What is accretion in cloud physics?",
+        "main": "(none)"
+      },
+      {
+        "entry": "AMS Glossary of Meteorology|accumulated-temperature.md",
+        "first": "What is accumulated temperature, also called cumulative temperature, in Great Britain?",
+        "main": "(none)"
+      },
+      {
+        "entry": "AMS Glossary of Meteorology|actual-pressure.md",
+        "first": "What is actual pressure as measured at the level of the barometer?",
+        "main": "(none)"
+      },
+      {
+        "entry": "AMS Glossary of Meteorology|adiabatic-saturation-pressure.md",
+        "first": "What is adiabatic saturation pressure, also known as condensation pressure?",
+        "main": "(none)"
+      },
+      {
+        "entry": "AMS Glossary of Meteorology|advanced-microwave-sounding-unit.md",
+        "first": "What are the two components of the Advanced Microwave Sounding Unit (AMSU) instrument suite?",
+        "main": "(none)"
+      }
+    ]
+  },
+  "categories": {
+    "rows_with_any": 831,
+    "counts": {
+      "compound_question": 550,
+      "site_observation": 16,
+      "admin_policy_tourism_shipping": 52,
+      "year_specific": 85,
+      "data_access": 38,
+      "organization_actor_definition": 45,
+      "acronym_unexpanded": 30,
+      "historical_event": 7,
+      "literature_credit": 2,
+      "formula_figure_reference": 15,
+      "product_resource": 19,
+      "relative_time": 7
+    },
+    "samples": {
+      "compound_question": [
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "absolute instability",
+          "question": "What is mechanical instability, and what happens to air density in such a column?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "acoustic pressure",
+          "question": "What is the SI unit of acoustic pressure, and what other unit is frequently used?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "Advanced microwave sounding unit",
+          "question": "What is AMSU-A and what is its primary purpose?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "Advanced microwave sounding unit",
+          "question": "How is an AMSU-A instrument divided into units, and which channels does each unit contain?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "Agulhas Current",
+          "question": "What is the Agulhas Current, and what speeds does it reach?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "airborne weather radar",
+          "question": "Where are airborne weather avoidance radars usually mounted, and what do they scan for?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "airborne weather radar",
+          "question": "What wavelengths do airborne weather radars ordinarily operate at, and why?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "airport elevation",
+          "question": "What is airport elevation, and what symbol denotes it in international usage?"
+        }
+      ],
+      "site_observation": [
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "actual pressure",
+          "question": "Is actual pressure always the same as station pressure?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "climatological station pressure",
+          "question": "Why is climatological station pressure employed in climatic records?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "climatological station pressure",
+          "question": "Is climatological station pressure always the same as station pressure?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "mean temperature",
+          "question": "How are observed station-level mean temperatures reduced to sea level for charts?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "mean temperature",
+          "question": "How are station-level mean temperatures reduced to sea level for climatological maps?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "station pressure",
+          "question": "What is station pressure usually the base value for determining?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "station pressure",
+          "question": "Why can station pressure differ from climatological station pressure or actual pressure?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Air Pressure",
+          "question": "What air density is maintained in the International Space Station?"
+        }
+      ],
+      "admin_policy_tourism_shipping": [
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "aerodrome meteorological minima",
+          "question": "What are aerodrome meteorological minima?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "all-weather airport",
+          "question": "What is an all-weather airport?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "closed weather",
+          "question": "What does the obsolete term \"closed weather\" describe in aviation?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "closed weather",
+          "question": "What term has generally replaced the obsolete aviation term for conditions that prohibit landing or takeoff?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "convective mass flux",
+          "question": "What does the population-wide method of describing vertical kinematic heat flux allow?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "crosswind",
+          "question": "Why is the drift produced by crosswind critical to air navigation?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "hurricane watch",
+          "question": "What are residents advised to do during a hurricane watch?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "operational weather limits",
+          "question": "What are operational weather limits, also called minimums?"
+        }
+      ],
+      "year_specific": [
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "African Easterly Wave",
+          "question": "What are the period, horizontal wavelength, and amplitude location of African easterly waves?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "air–earth conduction current",
+          "question": "What is the magnitude of the air–earth conduction current?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "atmospherics",
+          "question": "How are atmospherics used to locate cloud-to-ground lightning and remote thunderstorm areas?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "Coastal Zone Color Scanner",
+          "question": "What is the Coastal Zone Color Scanner (CZCS)?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "dry climate",
+          "question": "In Thornthwaite's 1948 climatic classification, what defines a dry climate?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "dry climate",
+          "question": "Which climate types are included among dry climates in Thornthwaite's 1948 classification?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "dry climate",
+          "question": "How are dry climates further subdivided in Thornthwaite's 1948 classification?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "frost climate",
+          "question": "What is the frost climate equivalent to in Köppen's and Nordenskjöld's polar climate classifications?"
+        }
+      ],
+      "data_access": [
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "ball lightning",
+          "question": "What is ball lightning, also called globe lightning?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "natural synoptic season",
+          "question": "What is a natural synoptic season?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Global Atmospheric Circulations",
+          "question": "How does the uneven distribution of land and water affect air movement?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Inter-Tropical Convergence Zone",
+          "question": "What does the Inter-Tropical Convergence Zone (ITCZ) appear as?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Lightning",
+          "question": "How many thunderstorms can occur simultaneously across the globe?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Norwegian Cyclone Model",
+          "question": "What are mid-latitude or extratropical cyclones?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "The Jet Stream",
+          "question": "How do jet streams behave as they meander around the globe?"
+        },
+        {
+          "collection": "NOAA Resource Collections",
+          "entry": "Climate data resources",
+          "question": "What types of data can be viewed through the GLOBE Data Visualization resource?"
+        }
+      ],
+      "organization_actor_definition": [
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "central forecasting office",
+          "question": "What is a forecast office responsible for?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "cloud etage",
+          "question": "What are the cloud height ranges for the high, middle, and low etages in the WMO classification?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "cold wave",
+          "question": "How does the U.S. National Weather Service define a cold wave?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "extended forecast",
+          "question": "What time period do extended forecasts issued by the U.S. National Weather Service cover?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "short-range forecast",
+          "question": "How does the U.S. National Weather Service issue short-range forecasts?"
+        },
+        {
+          "collection": "COMET MetEd",
+          "entry": "Operational Use of Wave Watch III",
+          "question": "What does the NOAA WAVEWATCH III forecast system predict?"
+        },
+        {
+          "collection": "COMET MetEd",
+          "entry": "Forecasting Aviation Convective Impacts with INSITE",
+          "question": "What is the INSITE tool developed by the National Weather Service?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "About JetStream",
+          "question": "What types of weather information and forecasts are included among the National Weather Service's products?"
+        }
+      ],
+      "acronym_unexpanded": [
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "conductivity–temperature–depth profiler",
+          "question": "What is a conductivity–temperature–depth profiler (CTD)?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "conductivity–temperature–depth profiler",
+          "question": "What are the typical accuracies of a CTD for conductivity, temperature, and depth?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "Global Level of the Sea Surface",
+          "question": "What is GLOSS (Global Level of the Sea Surface)?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "Global Level of the Sea Surface",
+          "question": "What is the purpose of the Global Level of the Sea Surface (GLOSS)?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "El Niño/Southern Oscillation (ENSO)",
+          "question": "What is ENSO, and how does El Niño relate to it?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Inter-Tropical Convergence Zone",
+          "question": "What does the Inter-Tropical Convergence Zone (ITCZ) appear as?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Inter-Tropical Convergence Zone",
+          "question": "What causes the formation of the Inter-Tropical Convergence Zone (ITCZ)?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Inter-Tropical Convergence Zone",
+          "question": "What characterizes Nigeria's climate because of its location just north of the equator?"
+        }
+      ],
+      "historical_event": [
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "long wave",
+          "question": "What angular wavenumber range is generally assigned to long waves?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "lunitidal interval",
+          "question": "What is the lunitidal interval, also called local establishment?"
+        },
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "meteorological observatory",
+          "question": "What is a meteorological observatory as a scientific establishment?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Constant Pressure vs. Constant Elevation",
+          "question": "What elevation is assigned to the surface on all surface weather charts?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Thunderstorm Hazards - Tornadoes",
+          "question": "What wind speeds are assigned to EF5 tornadoes?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "A review of biodiversity-ecosystem function research",
+          "question": "Why are field-observation studies limited in establishing biodiversity–ecosystem function relationships?"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "大海嘯",
+          "question": "赞克爾期洪水结束时或之後不久，什么事件使大西洋海水填满地中海盆地並引发大海嘯？"
+        }
+      ],
+      "literature_credit": [
+        {
+          "collection": "AMS Glossary of Meteorology",
+          "entry": "Taku wind",
+          "question": "What is the Taku wind named after?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Basic Wave Patterns",
+          "question": "Why are Omega blocks named after the Greek letter omega?"
+        }
+      ],
+      "formula_figure_reference": [
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Constant Pressure Charts: 700 mb",
+          "question": "What relative humidity values are represented by the contours on a 700 mb chart?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "How radar works",
+          "question": "How does Doppler radar indicate rotation in a storm?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "How to read Surface Weather Maps",
+          "question": "How have areas of precipitation traditionally been shaded on surface weather maps?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Rip Currents",
+          "question": "What water color difference can indicate the presence of a rip current?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Staying Ahead of the Storms",
+          "question": "What does light green shading on a convective outlook indicate?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Staying Ahead of the Storms",
+          "question": "What does the dark green shading area indicate in a convective outlook?"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "位势高度",
+          "question": "等压面图上的等高线对应什么？"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "可壓縮流",
+          "question": "在斜震波极座标图中，当δ=0°时，强斜震波和弱斜震波的极限分别对应什么？"
+        }
+      ],
+      "product_resource": [
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Detection, Warning, and Forecasting",
+          "question": "What information helps tsunami warning center scientists decide whether to adjust or cancel tsunami messages?"
+        },
+        {
+          "collection": "NOAA JetStream",
+          "entry": "Tsunami Preparedness and Mitigation: Individuals (You!)",
+          "question": "What should an all-hazards emergency plan include for tsunami preparedness?"
+        },
+        {
+          "collection": "NOAA Resource Collections",
+          "entry": "Climate data resources",
+          "question": "What types of data can be viewed through the GLOBE Data Visualization resource?"
+        },
+        {
+          "collection": "NOAA Resource Collections",
+          "entry": "Climate data resources",
+          "question": "What kinds of data can be accessed through the NOAA View Global Data Explorer?"
+        },
+        {
+          "collection": "NOAA Resource Collections",
+          "entry": "Climate data resources",
+          "question": "How can individual data values be inspected in the NOAA View Global Data Explorer?"
+        },
+        {
+          "collection": "NOAA Resource Collections",
+          "entry": "Climate data resources",
+          "question": "What sources provide the information shown in SOS Explorer® (SOSx) visualizations?"
+        },
+        {
+          "collection": "NOAA Resource Collections",
+          "entry": "Climate data resources",
+          "question": "In what forms is SOS Explorer® (SOSx) available?"
+        },
+        {
+          "collection": "NOAA Resource Collections",
+          "entry": "Climate data resources",
+          "question": "What types of environmental data are available in the NCEI archive?"
+        }
+      ],
+      "relative_time": [
+        {
+          "collection": "中文维基百科",
+          "entry": "关于气候变化的科学共识",
+          "question": "科學界共識將近期全球暖化主要歸因於什麼？"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "北冰洋",
+          "question": "皮西亞斯所描述的零散海冰可能对应现今的什么？"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "古海洋學",
+          "question": "硼同位素比（δ11B）可用於推斷海洋酸度、pH 和鹼度的哪些時間尺度變化？"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "地球能量收支",
+          "question": "太陽周期产生的ΔEI幅度与近期人類活動产生的ΔEG趨势相比如何？"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "大气甲烷",
+          "question": "甲烷排放量增加對近期全球暖化的影響程度占多少？"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "太阳系最大湖泊和海洋列表",
+          "question": "地质上现今最大的湖泊是哪一座？"
+        },
+        {
+          "collection": "中文维基百科",
+          "entry": "室戶颱風",
+          "question": "室戶颱風期間，位於大阪府西成郡川北村的外島保養院有多少人罹難？"
+        }
+      ]
+    },
+    "disclaimer": "Independent diagnostic patterns; not proof of absence. Allowed treaty/definition exceptions are approximated."
+  },
+  "metadata": {
+    "rows": 10427,
+    "generator": {
+      "llm": 10427
+    },
+    "model_id": {
+      "deepseek-v4.1-flash": 10258,
+      "deepseek-flash": 169
+    },
+    "knowledge_type": {
+      "definition": 3481,
+      "classification": 983,
+      "quantitative": 1100,
+      "mechanism": 1557,
+      "relation": 2818,
+      "other": 428,
+      "regulation": 60
+    },
+    "time_sensitivity": {
+      "stable": 10427
+    },
+    "missing_time_sensitivity": 0,
+    "missing_evidence": 0,
+    "judge_required": 10427,
+    "judge_present": 2301,
+    "judge_missing": 8126,
+    "judge_valid": 2301,
+    "judge_invalid_fields": {},
+    "judge_missing_quality": 0,
+    "judge_quality_invalid": 0,
+    "source_block_id": 10427,
+    "missing_source_block_id": 0,
+    "source_model_other": []
+  },
+  "language": {
+    "by_entry": {
+      "en": 2257,
+      "zh": 166
+    },
+    "manifest_non_en_zh_entries": 0,
+    "non_en_zh_rows": 0,
+    "non_en_zh_samples": [],
+    "chinese_script": {
+      "entries_checked": 166,
+      "mismatches": 0,
+      "samples": []
+    }
+  },
+  "rejections": {
+    "judge_trivial": 139,
+    "stability_organization_actor": 18,
+    "raw:llm_judge_trivial": 122,
+    "judge_timeless": 66,
+    "gate_other": 47,
+    "llm_not_answerable": 365,
+    "judge_answerable": 4,
+    "stability_relative_time": 56,
+    "raw:llm_not_answerable": 188,
+    "leakage": 43,
+    "product_or_resource": 20,
+    "math_lost": 17,
+    "judge_self_contained": 5,
+    "stability_specific_year": 88,
+    "time_sensitivity": 41,
+    "raw:llm_leakage": 43,
+    "raw:llm_stability": 162,
+    "raw:llm_product_or_resource": 20,
+    "raw:llm_gate_rejected": 1,
+    "raw:math_lost": 17,
+    "raw:llm_judge_not_timeless": 53,
+    "raw:llm_judge_not_self_contained": 5,
+    "raw:llm_judge_not_answerable": 2,
+    "raw:llm_time_sensitivity": 40,
+    "case_history": 30,
+    "judge_other": 75,
+    "raw:llm_case_history": 23,
+    "raw:llm_judge_not_scientific": 53,
+    "judge_unfaithful": 2,
+    "evidence": 4,
+    "policy_admin": 48,
+    "tautology": 3,
+    "data_access": 14,
+    "compound_question": 2,
+    "off_domain": 117,
+    "invalid_json": 2,
+    "sentence_incomplete": 5,
+    "question_format": 1,
+    "literature_credit": 3,
+    "stability_other": 2,
+    "raw:llm_judge_unfaithful": 2,
+    "raw:llm_evidence": 4,
+    "raw:llm_policy_admin": 22,
+    "raw:llm_tautology": 3,
+    "raw:llm_data_access": 14,
+    "raw:llm_compound_question": 2,
+    "raw:llm_off_domain": 117,
+    "raw:llm_invalid_json": 2,
+    "raw:llm_judge_unnatural": 1,
+    "raw:llm_answer_sentence": 5,
+    "raw:llm_question_format": 1,
+    "raw:llm_literature_credit": 3,
+    "site_observation": 1,
+    "raw:llm_site_observation": 1,
+    "raw:llm_judge_question_quality": 1
+  },
+  "manifest_llm": [
+    {
+      "config": {
+        "provider": "opencode-go",
+        "endpoint": "https://opencode.ai/inference/go/openai/v1",
+        "model_id": "deepseek-v4.1-flash",
+        "judge_model_id": "deepseek-v4.1-flash",
+        "verify": true
+      },
+      "manifests": 6
+    }
+  ],
+  "overview_layout": {
+    "file": "/Users/xsc/d/try/wiki/overview.md",
+    "bytes": 2299163,
+    "tables": 102,
+    "colgroups": 102,
+    "colgroups_50_50": 102,
+    "table_layout_fixed": 102,
+    "cell_wrappers": 2133,
+    "all_tables_have_50_50_colgroup": true,
+    "all_tables_fixed": true
+  }
+}

@@ -186,15 +186,31 @@ function normalizeRejectReason(reason) {
   const r = String(reason || "unknown");
   if (/^llm_not_answerable/.test(r)) return "llm_not_answerable";
   if (/^math_lost/.test(r)) return "math_lost";
+  if (/^llm_missing_time_sensitivity/.test(r)) return "time_sensitivity_missing";
   if (/^llm_time_sensitivity/.test(r)) return "time_sensitivity";
   if (/^llm_stability/.test(r)) {
     if (/relative_time/.test(r)) return "stability_relative_time";
+    if (/specific_year_event|historical_event|organization_history|case_history/.test(r)) return "case_history";
     if (/specific_year/.test(r)) return "stability_specific_year";
-    if (/organization_actor/.test(r)) return "stability_organization_actor";
+    if (/organization_actor|organization_definition/.test(r)) return "stability_organization_actor";
     if (/news_or_report/.test(r)) return "stability_news_or_report";
     if (/education_or_lesson/.test(r)) return "stability_education_or_lesson";
     return "stability_other";
   }
+  if (/^llm_case_history/.test(r)) return "case_history";
+  if (/^llm_data_access/.test(r)) return "data_access";
+  if (/^llm_site_observation/.test(r)) return "site_observation";
+  if (/^llm_formula_reference/.test(r)) return "formula_reference";
+  if (/^llm_literature_credit/.test(r)) return "literature_credit";
+  if (/^llm_figure_dependency/.test(r)) return "figure_dependency";
+  if (/^llm_policy_admin/.test(r)) return "policy_admin";
+  if (/^llm_product_or_resource/.test(r)) return "product_or_resource";
+  if (/^llm_compound_question/.test(r)) return "compound_question";
+  if (/^llm_off_domain/.test(r)) return "off_domain";
+  if (/^llm_chinese_script/.test(r)) return "chinese_script";
+  if (/^llm_acronym_not_expanded/.test(r)) return "acronym_not_expanded";
+  if (/^llm_judge_missing_field/.test(r)) return "judge_missing_field";
+  if (/^llm_judge_missing_quality/.test(r)) return "judge_missing_quality";
   if (/^llm_judge_not_timeless/.test(r)) return "judge_timeless";
   if (/^llm_judge_trivial/.test(r)) return "judge_trivial";
   if (/^llm_judge_unfaithful/.test(r)) return "judge_unfaithful";
@@ -256,7 +272,7 @@ function collectReviewNeeded(item, rows) {
 
 function defaultOptions() {
   return {
-    language: "all",
+    language: "en,zh",
     includeDefinitions: true,
     includeLead: true,
     includeSections: true,
@@ -266,7 +282,7 @@ function defaultOptions() {
     minSectionChars: 80,
     minTermChars: 30,
     maxAnswerChars: 3000,
-    maxQaPerArticle: 0,
+    maxQaPerArticle: 40,
     questionLanguage: "auto",
     maxParagraphChars: 1000,
     minDomainScore: 2,
@@ -285,6 +301,8 @@ function readEntry(input, fileName, manifestByPath, options) {
     fileAbs: abs,
     manifestEntry,
     options,
+    collection: path.basename(input.wikiRoot),
+    wikiRoot: input.wikiRoot,
   });
   const rows = buildQaRows(result, { relFile });
   return {
@@ -304,8 +322,10 @@ function readEntry(input, fileName, manifestByPath, options) {
     source: result.source,
     aliases: result.aliases || [],
     domain: result.domain || null,
+    pageTypes: result.pageTypes || null,
     stats: result.stats,
     rejected: result.rejectedParagraphs || [],
+    reviewNeeded: result.reviewNeeded || [],
     llm: result.llm || null,
   };
 }
@@ -323,6 +343,8 @@ async function readEntryAsync(input, fileName, manifestByPath, options, llmConfi
       fileAbs: abs,
       manifestEntry,
       options,
+      collection: path.basename(input.wikiRoot),
+      wikiRoot: input.wikiRoot,
     },
     llmConfig
   );
@@ -344,8 +366,10 @@ async function readEntryAsync(input, fileName, manifestByPath, options, llmConfi
     source: result.source,
     aliases: result.aliases || [],
     domain: result.domain || null,
+    pageTypes: result.pageTypes || null,
     stats: result.stats,
     rejected: result.rejectedParagraphs || [],
+    reviewNeeded: result.reviewNeeded || [],
     llm: result.llm || null,
   };
 }
@@ -563,6 +587,10 @@ async function processInput({
       }
       const item = await readEntryAsync(input, f, map, opts, llm);
       rows = item.rows;
+      const reviewNeeded = [
+        ...(Array.isArray(item.reviewNeeded) ? item.reviewNeeded : []),
+        ...collectReviewNeeded(item, rows),
+      ];
       const existed = isFile(qaFile);
       let skipExisting = false;
       if (rows.length && existed && !overwrite) {
@@ -601,12 +629,13 @@ async function processInput({
         skip_reasons: item.skipReasons || [],
         qa_kinds: item.stats,
         domain: item.domain || null,
+        page_types: item.pageTypes || null,
         aliases: item.aliases || [],
         generator: (rows[0] && rows[0].source && rows[0].source.generator) || (llm && llm.enabled ? "llm" : "rules"),
         rejected_count: (item.rejected || []).length,
         rejection_reasons: summarizeRejections(item.rejected || []),
         qa_labels: summarizeLabels(rows, "knowledgeType"),
-        review_needed: collectReviewNeeded(item, rows),
+        review_needed: reviewNeeded,
         rejected_paragraphs: (item.rejected || []).map((r) => ({
           section: r.section || "",
           block_id: r.block_id || "",
@@ -629,9 +658,10 @@ async function processInput({
         stats: item.stats,
         llm: item.llm || null,
         domain: item.domain || null,
+        page_types: item.pageTypes || null,
         aliases: item.aliases || [],
         rejection_reasons: summarizeRejections(item.rejected || []),
-        review_needed: collectReviewNeeded(item, rows),
+        review_needed: reviewNeeded,
       };
     } catch (e) {
       entryRec = {
@@ -834,4 +864,5 @@ module.exports = {
   readJsonlIfExists,
   processInput,
   generateOverviews,
+  summarizeRejections,
 };

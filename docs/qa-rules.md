@@ -1,7 +1,7 @@
 # wiki-qa 问答规则（对齐 chunk-q-factual / q-a-factual）
 
 wiki-qa 当前提供两种生成方式，二者都执行同一套确定性门禁：
-- **LLM 生成层（默认，配置模型后）**：按 `prompts.md` 生成每段最多 3 条原子自含 QA + `evidence_quotes` + 标签，再经格式/引用/泄漏/悬空指代/完整句/显式主语/稳定性/机构与历史/课程元信息/自然度/证据逐字校验；支持带反馈重试、覆盖补全 pass 和默认开启的 judge 复核。
+- **LLM 生成层（默认，配置模型后）**：按 `prompts.md` 生成每段最多 3 条原子自含 QA + `evidence_quotes` + 标签，再经格式/引用/泄漏/悬空指代/完整句/显式主语/稳定性/机构与历史/课程元信息/自然度/证据逐字校验；新增数据访问/站点实测/公式编号/文献署名/插图依赖/政策行政/产品资源/复合问句/通用方法域/简繁一致/缩写展开等门禁（`qa-filters.js` / `acronyms.js`）；支持带反馈重试、覆盖补全 pass 和默认开启的 judge 复核（全部字段 fail-closed）。
 - **确定性模板基线（`--no-llm` 或未配置模型）**：Definition 框/导言/章节/术语表按段落套用 en/nl/fr/zh 模板；保持可重复、可离线运行。
 
 规则来源：
@@ -119,12 +119,12 @@ LLM 生成层额外检查：
 - `answerFormatCheck`：答案的来源引用、作者-年份、编号引用、DOI/URL 检查。
 - `leakageCheck`：问题与答案的连续原文重叠检查（7 词阈值）。
 - LLM 行额外有 `residueCheck` / `sentenceCheck` / `evidenceCheck`；生成门禁含 `subjectCheck` / `stabilityCheck`。
-- 未通过的 QA 不进入输出；`manifest.json` 的 `qa_kinds`/`skip_reasons`/`rejection_reasons`/`qa_labels` 保留统计；拒绝原因在回归中归一化为 `llm_not_answerable`、`time_sensitivity`、`stability_*`、`judge_timeless`、`judge_trivial`、`judge_unfaithful`、`math_lost`、`skip_domain_filtered` 等类别。
+- 未通过的 QA 不进入输出；`manifest.json` 的 `qa_kinds`/`skip_reasons`/`rejection_reasons`/`qa_labels` 保留统计；拒绝原因在回归中归一化为 `llm_not_answerable`、`time_sensitivity`/`time_sensitivity_missing`、`stability_*`、`case_history`、`data_access`、`site_observation`、`formula_reference`、`literature_credit`、`figure_dependency`、`policy_admin`、`product_or_resource`、`compound_question`、`off_domain`、`chinese_script`、`judge_missing_field`/`judge_missing_quality`、`judge_timeless`、`judge_trivial`、`judge_unfaithful`、`math_lost`、`skip_domain_filtered` 等类别。
 
 ## 7. 与 LLM prompts 的关系
 
-- `prompts.md` 的 `wiki_qa_generate` 参考了 `chunks-q-factual` 的自含/防来源导航/防答案泄漏/基本定义问规则，以及 `q-a-factual` 的 source/citation leakage 控制；同时要求解决指代（preceding paragraph / following matters / their sovereignty）、遵守知识稳定性规则、每段输出 1–3 个原子 QA 与逐字 `evidence_quotes`、并标注 `knowledge_type / time_sensitivity / subject`；要求最大化利用段落中的稳定事实、定义问尽量直接问命名术语、避免生硬情态问句，允许答案合并同段/上下文直接相关的稳定事实。
+- `prompts.md` 的 `wiki_qa_generate` 参考了 `chunks-q-factual` 的自含/防来源导航/防答案泄漏/基本定义问规则，以及 `q-a-factual` 的 source/citation leakage 控制；同时要求解决指代（preceding paragraph / following matters / their sovereignty）、遵守知识稳定性规则、每段输出 1–3 个原子 QA 与逐字 `evidence_quotes`、并标注 `knowledge_type / time_sensitivity / subject`；要求最大化利用段落中的稳定事实、定义问尽量直接问命名术语、避免生硬情态问句；不再把剩余事实并入答案，剩余事实由 coverage pass 或另成 QA 处理。
 - `wiki_qa_coverage` 是覆盖补全 pass：首轮抽取不足且段落含多个知识 cue 时，追加请求剩余独立知识点，带 gate 反馈最多尝试 2 次。
-- `wiki_qa_judge` 默认启用（`llm.verify=true`）；检查 `faithful / self_contained / answerable / timeless / non_trivial / scientific_knowledge / natural_language`、答案完整性与问题质量；`question_quality` / `answer_quality` 低于 4 拒收。
+- `wiki_qa_judge` 默认启用（`llm.verify=true`，当前与生成同模型 `deepseek-v4.1-flash`）；检查 `faithful / self_contained / answerable / timeless / non_trivial / scientific_knowledge / natural_language`、答案完整性与问题质量；七个布尔字段必须为 true（缺失/非布尔按 `judge_missing_field` 拒收），`question_quality` / `answer_quality` 必须存在且 ≥4（缺失按 `judge_missing_quality` 拒收）；逐条写入 `judgeCheck`。
 - 生成与检查都不产生 `thinking` / `thinkingPlan` / `reasoning` 字段（LLM 若返回 `reasoning_content` 会被忽略，不作为 JSON 答案）。
 - 规则式检查无法覆盖所有语义问题；`npm test`、`scripts/regress-first10.js`、`scripts/regress-collections.js`、`scripts/sample-gold-set.js` 与 `overview.md` 的被拒段落列表用于可重复回归与人工审阅。

@@ -15,14 +15,24 @@
 核心约定：
 
 - **每段最多 3 个原子 QA**（主命题优先；列表导语与列表项合并为一个段落块；长段落按句群切分 `chunk_index/chunk_count`；只有单段超 `maxAnswerChars` 才拆 `part i/n`）
-- **知识稳定性**：只导出定义/机制/关系/定量/分类/监管等稳定知识；机构/机构服务中心作为主语及其职能/覆盖范围/运营、历史成立事件、新闻/报告、绑定年份事件、相对时间、成员名单、学习目标、课程/模块简介、同义反复由确定性门禁 + 提示词 + judge（`timeless` / `scientific_knowledge` / `non_trivial`）多层拦截；无法判定的规则冲突写入 manifest `review_needed`
+- **知识稳定性**：只导出定义/机制/关系/定量/分类/监管等稳定知识；机构/机构服务中心作为主语及其职能/覆盖范围/运营、历史成立事件、新闻/报告、绑定年份事件、相对时间、成员名单、学习目标、课程/模块简介、同义反复由确定性门禁 + 提示词 + judge（`timeless` / `scientific_knowledge` / `non_trivial`）多层拦截；默认不导出 case/history 类（`knowledge_type: history` 与带具体年份的历史事件记录 `case_history`），历史背后的稳定机制仍保留；无法判定的规则冲突写入 manifest `review_needed`
 - **LLM 生成**：每段输出 `items`（1–3 条）`{question, answer, evidence_quotes, knowledge_type, time_sensitivity, subject}`；`time_sensitivity` 必须为 `stable`；答案必须以明确主体开头（拒绝 `It/This/它` 开头）
-- **确定性门禁**：evidence 逐字校验、问题自含、答案无引用/悬空指代/完整句/显式主语/同义反复、稳定性、问题答案泄漏检查、机构/历史/课程元信息、问题自然度检查；不通过可带反馈重试一次；judge 默认开启且检查 `scientific_knowledge` / `natural_language` 与质量分
-- **领域过滤与清洗**：条目级 0–3 领域相关性打分（海洋/海岸=3、气象/气候=2、边缘=1、无关=0），默认 `minDomainScore=2`；站点级清洗（NOAA 卡片/课程提示、中文图注、公式定界符、缺失空格、`math_lost`）
+- **确定性门禁**：evidence 逐字校验、问题自含、答案无引用/悬空指代/完整句/显式主语/同义反复、稳定性、问题答案泄漏检查、机构/历史/课程元信息、问题自然度检查；新增数据访问/站点实测/公式编号/文献署名/插图依赖/政策行政/产品资源/复合问句/通用方法域/简繁一致/缩写展开等 `qa-filters` 与 `acronyms` 门禁；不通过可带反馈重试一次；judge 默认开启，七个布尔字段全为 true 且质量分 ≥4（缺失即拒收），`scientific_knowledge` / `natural_language` 与质量分逐条落盘 `judgeCheck`
+- **领域过滤与清洗**：条目级 0–3 领域相关性打分（海洋/海岸=3、气象/气候=2、边缘=1、无关=0），默认 `minDomainScore=2`；通用 ML/数学和政策治理主导页面封顶；页面类型 `server/page-types.js` 硬拒绝 quiz/数据资源目录/行政区域案例/政策治理/目录页；默认语言白名单 `en,zh`，混合语言文章按章节过滤非英文/中文章节；站点级清洗（NOAA 卡片/课程提示、中文图注、公式定界符、缺失空格、`math_lost`）
 - **确定性基线**：`--no-llm` 或未配置模型时使用模板 + 分类器 + 同一套格式/泄漏检查
 - **可追溯**：`source.block_id`、`source.paragraph_index`、`chunk_index`、`evidence_quotes`、`generator`、`model_id`、`knowledge_type`、`time_sensitivity`、`revid`、URL 等
 - **overview**：左右同色对照 + 有序编号保留 + 标签/领域/别名 + **被拒/跳过段落及原因** + `review_needed`；支持单文件聚合 `overview.md`
 - 无需 `npm install`（overview 数学预览使用 vendored KaTeX 0.16.11，仅生成时转 MathML）；不生成 `thinking` / `thinkingPlan` / `reasoning` 字段
+
+## 本轮回归结果（2026-12-18）
+
+- 回归范围：原总览 90 条选择 + costal wiki 全部 197 条已生成 QA（并集 272 条），随后合并、全局精确去重、历史/语言/简繁/缩写后处理，再重建 per-wiki overview 与 top overview。
+- 生产语料：**2423 个 QA 文件 / 10427 条 QA**（回归前 2511 / 11860）；`time_sensitivity=stable` 10427/10427；跨条目完全重复与 ID 冲突均为 0；en/zh 之外 QA 与中文简繁 mismatch 均为 0；`knowledge_type=history` 0。
+- 总览：**102 条 / 1225 QA**（回归前 81 / 1177）；costal **45 条 / 648 QA**（回归前 15 / 400）。costal 条目 3.0×，QA 1.62×（过滤 + 单篇 cap 40 导致）；总览所有 102 张表 50/50 布局。详见 [docs/top-overview-regression.md](docs/top-overview-regression.md)。
+- per-wiki overview 容量 **30/150K → 90/450K（3×）**；costal 分部 13 → 3。
+- 主定义：总览 63 条严格首条主定义、46 条宽松标题定义、18 条 review 标记；无主定义后置。仍有约 21 条课程/纯章节条目无 lead/definition target（未伪造）。
+- 模型：OpenCode Go `deepseek-v4.1-flash`，generator 与 judge 同模型（`verify=true`）；本次回归的 2301 条 QA 均带完整 `judgeCheck`，全库 8126 条旧 QA 仍无逐条 judgeCheck（旧批次未落盘）。旧 `deepseek-flash` 169 条同样为历史遗留。
+- 独立审计：[docs/qa-audit-report.md](docs/qa-audit-report.md)（全库）、[docs/top-overview-audit.md](docs/top-overview-audit.md)（总览）。全库仍有未重跑旧条目的独立诊断残余（compound/site/data 等），详见报告与回归记录的「仍需确认」。
 
 ## 启动与测试
 
@@ -49,7 +59,7 @@ node scripts/sample-gold-set.js --score
 npm run regress -- --input "/Users/xsc/d/wiki/costal wiki" --limit 10   # 检查现有前 10 条输出
 npm run overview -- --input "/Users/xsc/d/wiki/costal wiki"              # 只重建 overview*.md
 npm run overview:all                                                    # 从各集合现有结果重建 try/wiki/overview.md（每集合最多 15 个条目）
-node scripts/export-top-overview.js --selection <selection.json>        # 回归时固定同一批条目
+node scripts/export-top-overview.js --selection <selection.json> --max-per-collection "costal wiki=45"  # 回归时固定同一批条目并覆盖集合上限
 ```
 
 ### LLM 配置（`server/state.json`，已 .gitignore）
@@ -62,16 +72,16 @@ node scripts/export-top-overview.js --selection <selection.json>        # 回归
     "llm": { "enabled": true, "concurrency": 4, "verify": true, "fallbackToRules": true, "maxItemsPerParagraph": 3 },
     "models": {
       "primary": {
-        "provider": "deepseek",
-        "endpoint": "https://api.deepseek.com/v1",
+        "provider": "opencode-go",
+        "endpoint": "https://opencode.ai/inference/go/openai/v1",
         "apiKey": "本地填写，不进入仓库",
-        "modelId": "deepseek-flash",
-        "modelName": "deepseek-flash",
+        "modelId": "deepseek-v4.1-flash",
+        "modelName": "deepseek-v4.1-flash",
         "temperature": 0.3,
         "maxTokens": 8192,
-        "reasoningId": ""
+        "reasoningId": "thinking:disabled"
       },
-      "judge": { "endpoint": "https://api.deepseek.com/v1", "apiKey": "本地填写", "modelId": "deepseek-chat", "temperature": 0.1, "maxTokens": 4096 }
+      "judge": { "provider": "opencode-go", "endpoint": "https://opencode.ai/inference/go/openai/v1", "apiKey": "本地填写", "modelId": "deepseek-v4.1-flash", "temperature": 0.1, "maxTokens": 4096 }
     }
   }
 }
@@ -136,13 +146,13 @@ node scripts/export-top-overview.js --selection <selection.json>        # 回归
 ├── <条目>-qa.jsonl        # 有 QA 的条目；0 QA 不写空文件
 ├── qa-all.jsonl           # 本次处理条目合并（--no-combined 可关闭）
 ├── overview.md            # 审阅总览索引（普通模式）或单文件聚合总览（singleFile）
-├── overview1.md…          # 左右对照分部（普通模式，每部 ≤30 条目 / 源+QA 约 ≤150K 字符）
+├── overview1.md…          # 左右对照分部（普通模式，每部 ≤90 条目 / 源+QA 约 ≤450K 字符）
 ├── manifest.json          # schema wiki-qa/v1：选项、LLM 脱敏配置、条目/QA/被拒段落/overview
 └── test-record.md         # 手工/测试记录（非自动生成）
 ```
 
 - 默认不覆盖已有 `<条目>-qa.jsonl`；`--overwrite` / UI 复选框才覆盖；覆盖时 0 QA 条目会删除陈旧文件。
-- `manifest.json` 总览含 `rejection_reason_counts`、`domain_counts`、`knowledge_type_counts`、`time_sensitivity_counts`；每条目含 `qa_file / qa_count / language / skip_reasons / qa_kinds / domain / aliases / generator / rejected_count / rejection_reasons / qa_labels / review_needed / rejected_paragraphs / llm`；不包含 API Key。
+- `manifest.json` 总览含 `rejection_reason_counts`、`domain_counts`、`knowledge_type_counts`、`time_sensitivity_counts`；每条目含 `qa_file / qa_count / language / skip_reasons / qa_kinds / domain / page_types / aliases / generator / rejected_count / rejection_reasons / qa_labels / review_needed / rejected_paragraphs / llm`；不包含 API Key。
 - `overview.md` 普通模式为索引；`singleFile: true`（跨集合回归聚合）时同一文件内直接给出全部条目的左右对照，不拆部。
 
 ## QA 行格式
@@ -176,7 +186,7 @@ node scripts/export-top-overview.js --selection <selection.json>        # 回归
     "chunk_index": null,
     "chunk_count": null,
     "generator": "llm",
-    "model_id": "deepseek-flash",
+    "model_id": "deepseek-v4.1-flash",
     "knowledge_type": "regulation",
     "time_sensitivity": "stable",
     "subject": "ACCOBAMS",
@@ -206,8 +216,8 @@ node scripts/export-top-overview.js --selection <selection.json>        # 回归
 - **条目元信息**：语言、源文件、页面、revid、领域相关性（`score/3 level`）、别名/全称、生成方式、QA 数。
 - **被拒段落 / 人工判定**：每个条目下方可展开 `<details>被拒 / 跳过段落及原因（N）</details>` 与 `<details>需人工判定 / 规则冲突（N）</details>`（`review_needed`），列出 reason、section/block_id/paragraph_index 与文本片段。
 - **列表**：列表导语（以 `:` 结尾）与紧随的列表/条款合并为一个段落块；有序列表保留原始编号（`<li value="3">` / `start`），不再全部显示成 `1.`。
-- **容量**：普通模式每部最多 30 个条目、源+QA 约 ≤150K 字符（含拒绝列表），超过自动拆部；单文件聚合模式不自动拆部（按需求保留全部）。
-- **跨集合汇总总览**：`try/wiki/overview.md` 由 `scripts/export-top-overview.js` 从各集合现有 `<条目>-qa.jsonl` 中确定性均匀抽取生成，每个集合最多 15 个条目；标题带 `<集合> · ` 前缀，源文件路径也带集合目录，便于识别来源；Scholarpedia 不参与。回归时可用 `--selection <selection.json>` 固定同一批条目。
+- **容量**：普通模式每部最多 90 个条目、源+QA 约 ≤450K 字符（含拒绝列表），超过自动拆部；单文件聚合模式不自动拆部（按需求保留全部）。
+- **跨集合汇总总览**：`try/wiki/overview.md` 由 `scripts/export-top-overview.js` 从各集合现有 `<条目>-qa.jsonl` 中确定性均匀抽取生成，每个集合默认最多 15 个条目；`--max-per-collection "costal wiki=45"` 可为单个集合覆盖上限（也支持逗号分隔多个集合或 JSON 文件）；标题带 `<集合> · ` 前缀，源文件路径也带集合目录，便于识别来源；Scholarpedia 不参与。回归时可用 `--selection <selection.json>` 固定同一批条目。
 - 多级章节、列表、粗体/斜体做轻量 HTML 渲染；`$...$` / `$$...$$` 在生成时用 vendored KaTeX 转为原生 MathML，预览时无需外部字体/JS/CSS；货币等非数学 `$` 保持原样。
 
 ## 解析与清洗规则（新 wiki 适配）
@@ -234,8 +244,8 @@ node scripts/export-top-overview.js --selection <selection.json>        # 回归
 
 ```js
 {
-  language: "all",              // all | en | nl | fr | zh
-  questionLanguage: "auto",     // auto | en | nl | fr | zh（确定性基线）
+  language: "en,zh",            // 逗号分隔白名单：en,zh（默认）| en | zh | all（多语言基线）
+  questionLanguage: "auto",     // auto | en | zh（确定性基线；nl/fr 仅在 language=all 时使用）
   includeDefinitions: true,
   includeLead: true,
   includeSections: true,
@@ -245,14 +255,14 @@ node scripts/export-top-overview.js --selection <selection.json>        # 回归
   minSectionChars: 80,          // 中文实际生效 40
   minTermChars: 30,             // 中文实际生效 20
   maxAnswerChars: 3000,
-  maxQaPerArticle: 0,
+  maxQaPerArticle: 40,          // 每篇上限；保留主定义+均匀采样；0 关闭
   maxParagraphChars: 1000,      // 超长段落按句群切分
   minDomainScore: 2,            // 0=不过滤；2=气象/气候及以上；3=海洋/海岸
   deadline: ""                  // 可选 YYYY-MM-DD；修订早于此日期视为过时来源
 }
 ```
 
-LLM 顶层设置：`llm.enabled / concurrency / verify / fallbackToRules / maxItemsPerParagraph`、`models.primary / models.judge`（默认 judge 为 `deepseek-chat`，verify 默认 true）。
+LLM 顶层设置：`llm.enabled / concurrency / verify / fallbackToRules / maxItemsPerParagraph`、`models.primary / models.judge`。当前生产配置使用 OpenCode Go API 的 `deepseek-v4.1-flash`，primary 与 judge 同模型（verify 默认 true）；旧 `deepseek-chat` 仅作兼容值。judge 所有布尔字段缺失或非 true、质量分缺失或 <4 均按拒收处理，并逐条写入 `judgeCheck`。
 
 ## 跨集合回归（`try/wiki/overview.md`）
 
@@ -290,7 +300,7 @@ LLM 顶层设置：`llm.enabled / concurrency / verify / fallbackToRules / maxIt
 
 ## 测试
 
-`npm test`：**150 passed, 0 failed, 0 skipped**（离线，不联网；含合成新 wiki 结构适配、列表合并、中文、清洗新规则、稳定性/机构/历史/课程/自然度门禁、覆盖补全 pass、显式主语/领域打分/长段切分/近似去重、别名全称、overview 单文件、LLM mock 多原子 items + judge 拒收、真实 Coastal Wiki 前 10 条确定性基线）。
+`npm test`：**179 passed, 0 failed, 0 skipped**（离线，不联网；含合成新 wiki 结构适配、列表合并、中文、导航框/图注清洗、稳定性/机构/历史/课程/自然度门禁、覆盖补全 pass、显式主语/领域打分/长段切分/近似去重、别名全称、overview 单文件与 90/450K 容量、LLM mock 多原子 items + judge 拒收 + time_sensitivity/judge 缺失 fail-closed、新 QA 边界过滤器、缩写展开、页面类型、主定义简繁/单复数匹配、中文简繁转换、真实 Coastal Wiki 前 10 条确定性基线；AE-941 等非 en/zh 条目按新白名单过滤）。
 
 ## 项目结构
 
@@ -305,6 +315,9 @@ wiki-qa/
 │   ├── paragraphs.js   # 段落切分 / 列表合并 / 过渡段过滤
 │   ├── format.js       # 格式、引用清理、泄漏、悬空指代、完整句、显式主语、稳定性检查
 │   ├── domain.js       # 条目级领域相关性 0–3 打分
+│   ├── page-types.js   # 页面类型硬/软过滤（quiz/数据资源/行政区域/政策治理/目录）
+│   ├── qa-filters.js   # 数据访问/站点实测/公式/文献/插图/政策/产品/复合问句/通用方法域
+│   ├── acronyms.js     # 首现缩写全称展开与复核（WMO/GTS/GDAC 等）
 │   ├── llm.js          # OpenAI 兼容客户端（fetch，零依赖）
 │   ├── prompts.js      # prompts.md 加载与 JSON 容错提取
 │   ├── llm-qa.js       # LLM 生成（多原子 items）+ 门禁 + 反馈重试 + judge
@@ -317,7 +330,11 @@ wiki-qa/
 │   ├── regress-collections.js # 跨集合 5 条回归（排除 Scholarpedia）+ 拒绝原因分布 + 单文件 overview
 │   ├── sample-gold-set.js  # 约 100 条金标抽样 + 人工标注字段 + --score 统计
 │   ├── export-overview.js  # 只重建 overview*.md
-│   ├── export-top-overview.js # 从各 wiki 聚合总览（每集合 ≤15 条；--selection 固定回归条目）
+│   ├── export-top-overview.js # 从各 wiki 聚合总览（每集合默认 ≤15 条；--selection 固定回归条目；--max-per-collection 覆盖集合上限）
+│   ├── dedup-qa.js         # 跨条目完全重复去重 + 全局唯一 ID 重算
+│   ├── postprocess-qa.js   # 历史/日期事件清理、非 en/zh 清理、中文简繁转换、缩写展开、qa-all/manifest/overview 重建
+│   ├── backfill-review-needed.js # 主定义缺失/后置 review_needed 回填
+│   ├── qa-audit.js         # 独立语料审计（重复/ID/主定义/judge/语言/简繁/布局 + JSON/Markdown）
 │   ├── regress-first10.js  # 对现有前 10 条输出做规则验收
 │   └── selftest.js         # 离线自测
 ├── vendor/katex/       # vendored KaTeX 0.16.11（MIT；仅用于生成 MathML）
@@ -332,4 +349,9 @@ wiki-qa/
 - 列表合并基于标点/列表标记启发式；极长列表或特殊排版可能合并过度或不足。
 - 已过滤 COMET 教学目标/更新说明/访问方式；如需从教学目标生成 QA，可调整 `NOISE_HEADING_ZH_RE` 并补充提示词。
 - 确定性基线的问题仍以模板/标题为主，跨域泛化有限；LLM 是主生成方式，基线用于离线与对比。
-- 语言识别为启发式；未知语言回退英文模板（LLM 生成层要求跟随原语言）。
+- 语言识别为加权启发式（标题 CJK/假名、停用词、中文繁简）；默认只处理 en/zh，未知/其他语言按 `language_filtered` 跳过；历史多语言基线需显式 `language: "all"`。
+- 本轮只对「总览 90 条 + costal 197 条」做 LLM 回归；其余旧 AMS/COMET/NOAA/中文条目（约 8126 条 QA）未重跑，仍带旧分类残余且无逐条 `judgeCheck`。全库 0 命中需要全量重跑或确定性内容过滤（后者仍无法补主定义/元数据）。
+- 总览独立审计仍有 35 条诊断信号（多为主题内的中文并列/多成分问句、LEAC 生态账户、长期记录年份、污染生物监测、飓风损失归一化等临界/误报）；硬门禁类别为 0。若 LEAC/生态账户、飓风损失归一化、长期记录也应剔除，需要再加页面类型/领域规则并重跑对应条目。
+- 历史 case 默认不进导出并已全局清理 165 条；未建独立 case/history 归档流。被拒生成期记录仍在 `case_history` / `rejected_paragraphs`。
+- 主定义 100% 未达成：18 条有 review、约 21 条课程/纯章节条目无 lead/definition target；是过滤还是接受 review 需决策。
+- 100 条人工金标尚未标注；独立审计/judge 不能替代人工 faithful≥95% 结论。非 en/zh 源文件未物理删除（共享 `/Users/xsc/d/wiki`），只在 QA 提取/导出层过滤。

@@ -40,6 +40,41 @@ const {
   normalizeMathDelimiters,
 } = require("./format");
 
+let qaFilters = {};
+try {
+  qaFilters = require("./qa-filters");
+} catch {
+  qaFilters = {};
+}
+let acronyms = {};
+try {
+  acronyms = require("./acronyms");
+} catch {
+  acronyms = {};
+}
+
+function callQaFilter(name, ...args) {
+  const fn = qaFilters && qaFilters[name];
+  if (typeof fn !== "function") return { ok: true, hits: [] };
+  try {
+    const r = fn(...args);
+    return r && typeof r === "object" ? r : { ok: true, hits: [] };
+  } catch {
+    return { ok: true, hits: [] };
+  }
+}
+
+function filterFailure(result, label, retryable, snippet) {
+  if (!result || result.ok !== false) return null;
+  const hits = Array.isArray(result.hits) ? result.hits.filter(Boolean) : [];
+  return {
+    ok: false,
+    reason: "llm_" + label + (hits.length ? ": " + hits.join("；") : ""),
+    retryable,
+    snippet: snippet || "",
+  };
+}
+
 const KNOWLEDGE_TYPES = new Set(["definition", "mechanism", "relation", "quantitative", "regulation", "classification", "history", "other"]);
 const TIME_SENSITIVITY = new Set(["stable", "time_bound", "volatile"]);
 
@@ -136,18 +171,43 @@ async function verifyWithJudge(judgeCfg, prep, seg, question, answer) {
     const raw = await llmClient.chatCompletion(judgeCfg, prompt, { timeoutMs: 120000, retries: 4 });
     const obj = prompts.extractJson(raw);
     if (!obj) return { ok: false, reason: "judge_invalid_json" };
-    if (obj.faithful === false) return { ok: false, reason: "judge_unfaithful: " + clip(obj.reject_reason || "", 120) };
-    if (obj.self_contained === false) return { ok: false, reason: "judge_not_self_contained: " + clip(obj.reject_reason || "", 120) };
-    if (obj.answerable === false) return { ok: false, reason: "judge_not_answerable: " + clip(obj.reject_reason || "", 120) };
-    if (obj.timeless === false) return { ok: false, reason: "judge_not_timeless: " + clip(obj.reject_reason || "", 120) };
-    if (obj.non_trivial === false) return { ok: false, reason: "judge_trivial: " + clip(obj.reject_reason || "", 120) };
-    if (obj.scientific_knowledge === false) return { ok: false, reason: "judge_not_scientific: " + clip(obj.reject_reason || "", 120) };
-    if (obj.natural_language === false) return { ok: false, reason: "judge_unnatural: " + clip(obj.reject_reason || "", 120) };
+    const fields = {
+      faithful: obj.faithful,
+      self_contained: obj.self_contained,
+      answerable: obj.answerable,
+      timeless: obj.timeless,
+      non_trivial: obj.non_trivial,
+      scientific_knowledge: obj.scientific_knowledge,
+      natural_language: obj.natural_language,
+      question_quality: obj.question_quality,
+      answer_quality: obj.answer_quality,
+      reject_reason: obj.reject_reason || "",
+    };
+    const booleanChecks = [
+      ["faithful", "judge_unfaithful"],
+      ["self_contained", "judge_not_self_contained"],
+      ["answerable", "judge_not_answerable"],
+      ["timeless", "judge_not_timeless"],
+      ["non_trivial", "judge_trivial"],
+      ["scientific_knowledge", "judge_not_scientific"],
+      ["natural_language", "judge_unnatural"],
+    ];
+    for (const [field, rejection] of booleanChecks) {
+      if (typeof obj[field] !== "boolean") {
+        return { ok: false, reason: "judge_missing_field: " + field, fields };
+      }
+      if (obj[field] !== true) {
+        return { ok: false, reason: rejection + ": " + clip(obj.reject_reason || "", 120), fields };
+      }
+    }
     const qq = Number(obj.question_quality);
     const aq = Number(obj.answer_quality);
-    if (Number.isFinite(qq) && qq > 0 && qq < 4) return { ok: false, reason: "judge_question_quality: " + clip(obj.reject_reason || String(qq), 120) };
-    if (Number.isFinite(aq) && aq > 0 && aq < 4) return { ok: false, reason: "judge_answer_quality: " + clip(obj.reject_reason || String(aq), 120) };
-    return { ok: true, reason: "" };
+    if (!Number.isFinite(qq) || !Number.isFinite(aq)) {
+      return { ok: false, reason: "judge_missing_quality", fields };
+    }
+    if (qq < 4) return { ok: false, reason: "judge_question_quality: " + clip(obj.reject_reason || String(qq), 120), fields };
+    if (aq < 4) return { ok: false, reason: "judge_answer_quality: " + clip(obj.reject_reason || String(aq), 120), fields };
+    return { ok: true, reason: "", fields };
   } catch (e) {
     return { ok: false, reason: "judge_error: " + clip(e.message || e, 120) };
   }
@@ -189,7 +249,7 @@ function extractItems(obj) {
         answer: obj.answer,
         evidence_quotes: obj.evidence_quotes,
         knowledge_type: obj.knowledge_type || "other",
-        time_sensitivity: obj.time_sensitivity || "stable",
+        time_sensitivity: obj.time_sensitivity || "",
         subject: obj.subject || "",
       },
     ];
@@ -205,7 +265,9 @@ function evaluateItem(prep, seg, obj) {
   }
   let knowledgeType = String(obj.knowledge_type || "other").toLowerCase();
   if (!KNOWLEDGE_TYPES.has(knowledgeType)) knowledgeType = "other";
-  const timeSensitivity = String(obj.time_sensitivity || "stable").toLowerCase();
+  const rawTimeSensitivity = String(obj.time_sensitivity || "").toLowerCase();
+  if (!rawTimeSensitivity) return { ok: false, reason: "llm_missing_time_sensitivity", retryable: true, snippet: seg.text };
+  const timeSensitivity = rawTimeSensitivity;
   if (!TIME_SENSITIVITY.has(timeSensitivity)) return { ok: false, reason: "llm_invalid_time_sensitivity", retryable: true, snippet: seg.text };
   if (timeSensitivity !== "stable") {
     return { ok: false, reason: "llm_time_sensitivity: " + timeSensitivity, retryable: false, snippet: normSpace(obj.question || seg.text) };
@@ -218,6 +280,11 @@ function evaluateItem(prep, seg, obj) {
   if (!/[?？]\s*$/.test(question)) return { ok: false, reason: "llm_question_missing_question_mark", retryable: true, snippet: question };
   const style = checkQuestionStyle(question);
   if (!style.ok) return { ok: false, reason: "llm_question_style: " + style.hits.join("；"), retryable: true, snippet: question };
+  // Historical/case-specific QAs are preserved in rejected records but are not
+  // part of the default stable-science export.
+  if (knowledgeType === "history") {
+    return { ok: false, reason: "llm_case_history", retryable: false, snippet: question };
+  }
   const ev = validateEvidence(seg, obj);
   if (!ev.ok) return { ok: false, reason: "llm_evidence: " + ev.reason, retryable: true, snippet: seg.text };
   answer = sanitizeAnswer(normalizeMathDelimiters(answer));
@@ -234,14 +301,56 @@ function evaluateItem(prep, seg, obj) {
   if (!sent.ok) return { ok: false, reason: "llm_answer_sentence: " + sent.reason, retryable: true, snippet: answer };
   const subj = explicitSubject(answer);
   if (!subj.ok) return { ok: false, reason: "llm_answer_" + subj.reason, retryable: true, snippet: answer };
+  const ctx = {
+    title: prep.title,
+    subject: prep.subject,
+    aliases: prep.aliases || [],
+    domain: prep.domain || null,
+    pageTypes: prep.pageTypes || null,
+    language: prep.language,
+    questionLanguage: prep.questionLanguage,
+    answer,
+    isTreaty:
+      typeof qaFilters.isTreatyContext === "function"
+        ? qaFilters.isTreatyContext({ title: prep.title, aliases: prep.aliases || [] })
+        : false,
+    isClause:
+      typeof qaFilters.isClauseQuestion === "function" ? qaFilters.isClauseQuestion(question) : false,
+    isMainDefinition: wiki.isMainDefinitionQuestion(
+      question,
+      [prep.title, prep.subject, ...(prep.aliases || [])].filter(Boolean)
+    ),
+  };
   const stab = checkStability(question + "\n" + answer);
   if (!stab.ok) return { ok: false, reason: "llm_stability: " + stab.hits.join("；"), retryable: false, snippet: question };
-  const org = checkOrganizationActor(question, { title: prep.title, aliases: prep.aliases });
+  const org = checkOrganizationActor(question, ctx);
   if (!org.ok) return { ok: false, reason: "llm_stability: " + org.hits.join("；"), retryable: false, snippet: question };
   const hist = checkHistoricalEvent(question);
   if (!hist.ok) return { ok: false, reason: "llm_stability: " + hist.hits.join("；"), retryable: false, snippet: question };
   const courseMeta = checkCourseMeta(question + "\n" + answer);
   if (!courseMeta.ok) return { ok: false, reason: "llm_course_meta: " + courseMeta.hits.join("；"), retryable: true, snippet: question };
+  for (const [name, label, retryable] of [
+    ["checkDataAccess", "data_access", false],
+    ["checkSiteObservation", "site_observation", false],
+    ["checkFormulaReference", "formula_reference", true],
+    ["checkLiteratureCredit", "literature_credit", true],
+    ["checkFigureDependency", "figure_dependency", true],
+    ["checkPolicyAdminTopic", "policy_admin", false],
+    ["checkProductOrResource", "product_or_resource", false],
+    ["checkCompoundQuestion", "compound_question", true],
+    ["checkGeneralMethodRelevance", "off_domain", false],
+  ]) {
+    const fail = filterFailure(callQaFilter(name, question, answer, ctx), label, retryable, question);
+    if (fail) return fail;
+  }
+  // Enforce the article's dominant Chinese script, not a single mixed-script
+  // source segment: a Hant article must not produce Hans QAs because one
+  // paragraph happens to be in the other script.
+  const scriptSource = prep.chineseScript || wiki.detectChineseScript(seg.text);
+  const scriptCheck = wiki.checkChineseScript(question + "\n" + answer, scriptSource);
+  if (!scriptCheck.ok) {
+    return { ok: false, reason: "llm_chinese_script: " + scriptCheck.hits.join("；"), retryable: true, snippet: question };
+  }
   if (isTautological(question, answer)) return { ok: false, reason: "llm_tautology", retryable: true, snippet: answer };
   const allowed = wiki.allowedPhrasesFor(prep, seg);
   const lk = leakage(question, answer, allowed);
@@ -253,10 +362,28 @@ function evaluateItem(prep, seg, obj) {
       snippet: question,
     };
   }
+  let finalAnswer = answer;
+  if (acronyms && typeof acronyms.expandAcronymsFromSource === "function") {
+    const sourceText = [seg.text, seg.contextBefore, seg.contextAfter].filter(Boolean).join("\n");
+    const lang = prep.questionLanguage || prep.language;
+    const expanded = acronyms.expandAcronymsFromSource(finalAnswer, sourceText, lang);
+    if (typeof expanded === "string" && expanded.trim()) finalAnswer = expanded;
+    if (typeof acronyms.checkAcronymsExpanded === "function") {
+      const ac = acronyms.checkAcronymsExpanded(question, finalAnswer, sourceText, lang);
+      if (ac && ac.ok === false) {
+        return {
+          ok: false,
+          reason: "llm_acronym_not_expanded: " + (Array.isArray(ac.hits) ? ac.hits.join("；") : ""),
+          retryable: true,
+          snippet: question,
+        };
+      }
+    }
+  }
   return {
     ok: true,
     question,
-    answer,
+    answer: finalAnswer,
     quotes: ev.quotes,
     leakage: lk,
     knowledgeType,
@@ -299,6 +426,8 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
       source: prep.source,
       aliases: prep.aliases || [],
       domain: prep.domain || null,
+      pageTypes: prep.pageTypes || null,
+      chineseScript: prep.chineseScript || null,
       qas: [],
       skipReasons: prep.skipReasons && prep.skipReasons.length ? prep.skipReasons : ["language_filtered"],
       stats: prep.stats,
@@ -347,7 +476,7 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
     const segRejected = [];
     const reject = (reason, snippet) => {
       llmStats.rejected++;
-      if (/stability|time_sensitivity/.test(reason)) llmStats.stabilityRejected++;
+      if (/stability|time_sensitivity|case_history/.test(reason)) llmStats.stabilityRejected++;
       if (/judge/.test(reason)) llmStats.judgeRejected++;
       if (/time_sensitivity/.test(reason)) llmStats.timeSensitivityRejected++;
       segRejected.push({
@@ -417,8 +546,17 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
         reject("llm_no_items", seg.text);
         return { qas: segQas, rejected: segRejected };
       }
+      if (seg.mainDefinitionTarget && attempt < retries) {
+        const names = [seg.term, seg.subject, prep.title, ...(prep.aliases || [])].filter(Boolean);
+        const firstQuestion = items[0] && items[0].question;
+        if (!firstQuestion || !wiki.isMainDefinitionQuestion(firstQuestion, names)) {
+          feedback = `The first item must be the main definition of "${prep.title}" (for example "What is ${prep.title}?").`;
+          continue;
+        }
+      }
       const accepted = [];
       let retryReason = "";
+      let retryableReason = "";
       for (const item of items.slice(0, maxItems)) {
         const ev = evaluateItem(prep, seg, item);
         if (!ev.ok) {
@@ -427,7 +565,8 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
           // item failed a retryable gate (e.g. one leaky question while its
           // sibling items are valid). Retry the whole response only when
           // nothing was accepted.
-          if (!ev.retryable) reject(ev.reason, ev.snippet);
+          if (ev.retryable) retryableReason = ev.reason;
+          else reject(ev.reason, ev.snippet);
           continue;
         }
         if (verify) {
@@ -437,16 +576,20 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
             retryReason = "quality review failed: " + judgeCheck.reason;
             continue;
           }
+          ev.judge = judgeCheck.fields || null;
         }
         accepted.push(ev);
       }
       // If all failing items were retryable and nothing was accepted, ask for one correction pass.
-      if (!accepted.length && retryReason && attempt < retries && !/judge_/.test(retryReason)) {
-        feedback = retryReason;
+      if (!accepted.length && retryableReason && attempt < retries && !/judge_/.test(retryableReason)) {
+        feedback = retryableReason;
         continue;
       }
       if (!accepted.length) {
-        if (!segRejected.length) reject("llm_gate_rejected: " + (retryReason || "unknown"), seg.text);
+        if (!segRejected.length) {
+          if (retryReason) reject(retryReason, seg.text);
+          else reject("llm_gate_rejected: unknown", seg.text);
+        }
         return { qas: segQas, rejected: segRejected };
       }
       // Coverage completion: if the paragraph likely states more distinct facts than
@@ -481,12 +624,12 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
             const extraItems = extractItems(coverageObj);
             if (!extraItems.length) break;
             let addedThisAttempt = 0;
-            let coverageRetryReason = "";
+            let coverageRetryableReason = "";
             for (const item of extraItems.slice(0, remaining)) {
               const ev = evaluateItem(prep, seg, item);
               if (!ev.ok) {
-                coverageRetryReason = ev.reason;
-                if (ev.retryable) break;
+                if (ev.retryable) coverageRetryableReason = ev.reason;
+                else reject(ev.reason, ev.snippet);
                 continue;
               }
               if (
@@ -499,9 +642,10 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
               if (verify) {
                 const judgeCheck = await verifyWithJudge(llmConfig.judge, prep, seg, ev.question, ev.answer);
                 if (!judgeCheck.ok) {
-                  coverageRetryReason = "quality review failed: " + judgeCheck.reason;
+                  reject("llm_" + judgeCheck.reason, ev.answer);
                   continue;
                 }
+                ev.judge = judgeCheck.fields || null;
               }
               accepted.push(ev);
               llmStats.coverageAdded++;
@@ -509,8 +653,8 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
               if (accepted.length >= maxItems) break;
             }
             if (accepted.length >= maxItems) break;
-            if (coverageRetryReason) {
-              coverageFeedback = coverageRetryReason;
+            if (coverageRetryableReason) {
+              coverageFeedback = coverageRetryableReason;
               continue;
             }
             if (addedThisAttempt === 0) break;
@@ -552,6 +696,7 @@ async function extractWikiQAsLlm(md, opts = {}, llmConfig = {}) {
           subjectCheck: { ok: true, reason: "" },
           stabilityCheck: { ok: true, hits: [] },
           evidenceCheck: { ok: true, quotes: ev.quotes.length },
+          judgeCheck: ev.judge || null,
         });
       }
       return { qas: segQas, rejected: segRejected };

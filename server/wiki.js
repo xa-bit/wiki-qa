@@ -18,6 +18,7 @@
  */
 
 const crypto = require("crypto");
+const path = require("path");
 const questions = require("./questions");
 const { formatQuestion, formatAnswer, leakage, sanitizeAnswer, checkStability, explicitSubject } = require("./format");
 const { splitParagraphs, shouldKeepParagraph } = require("./paragraphs");
@@ -46,31 +47,179 @@ const STOPWORDS = {
   zh: new Set(
     "的 了 和 是 在 有 与 及 或 而 但 被 将 为 对 中 上 下 不 也 可 以 及其 一个 一种 这个 那个 这些 那些 以及 因为 所以".split(" ")
   ),
+  de: new Set(
+    "der die das und in den von zu mit sich des auf für ist im dem nicht ein eine als auch es an werden aus er hat dass sie nach wird bei einer um am sind noch wie einem über einen so zum war haben nur oder aber vor zur bis mehr durch man sein wurde sei sowie".split(" ")
+  ),
+  es: new Set(
+    "el la los las de del y en un una por con para es al como más pero sus le ha se no su lo entre cuando muy sin sobre también me hasta hay donde quien desde todo nos durante todos uno les ni contra otros ese eso ante ellos e esto mí antes algunos qué unos yo otro otras otra él tanto esa estos mucho quienes nada muchos cual poco ella estar estas algunas algo nosotros mi mis tú te ti tu tus ellas nosotras vosotros vosotras os".split(" ")
+  ),
+  it: new Set(
+    "il lo la i gli le di del della dei degli delle in un uno una per con su tra fra e ed è sono che non come più ma anche si da dal dalla nei nelle al alla ai alle questo questa questi queste quel quella quelli quelle mi ti ci vi ne ho hai ha abbiamo avete hanno".split(" ")
+  ),
+  pt: new Set(
+    "o a os as de do da dos das em um uma para com por que não como mais mas também se ao aos à às pelo pela pelos pelas foi são está estão ser ter tem têm entre sobre depois antes".split(" ")
+  ),
+  sv: new Set(
+    "och det att i en jag hon som han på den med var sig för så till är men ett om honom då från ut när efter upp vi dem deras".split(" ")
+  ),
+  da: new Set(
+    "og det at i en jeg hun som han på den med var sig for så til er men et om ham da fra ud når efter op vi dem deres".split(" ")
+  ),
+  no: new Set(
+    "og det at i en jeg hun som han på den med var seg for så til er men ett om ham da fra ut når etter opp vi dem deres".split(" ")
+  ),
+  pl: new Set(
+    "i w nie na z do że się to jest jak o co ale po tak za od przez dla są być ma może oraz jego jej ich ten ta te".split(" ")
+  ),
 };
 
 function wordTokens(s) {
-  return String(s || "")
-    .toLowerCase()
-    .match(/[a-zà-ÿ]+/g) || [];
+  return String(s || "").toLowerCase().match(/\p{L}+/gu) || [];
 }
 
-/** 粗略语言判定：en / nl / fr，无法判定时返回 en */
-function detectLanguage(text) {
-  const sample = String(text || "").slice(0, 8000);
+const STOPWORD_LANGS = new Map();
+for (const [lang, set] of Object.entries(STOPWORDS)) {
+  if (lang === "zh") continue;
+  for (const w of set) {
+    if (w.length < 2) continue;
+    const langs = STOPWORD_LANGS.get(w) || [];
+    if (!langs.includes(lang)) langs.push(lang);
+    STOPWORD_LANGS.set(w, langs);
+  }
+}
+
+function languageSample(text, title) {
+  let s = String(text || "");
+  s = s.replace(/<!--[\s\S]*?-->/g, " ");
+  s = s.replace(/https?:\/\/\S+/g, " ");
+  s = s.replace(/!\[[^\]]*\]\([^)]*\)/g, " ");
+  s = s.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+  s = s.replace(/^\s*[|+]\s*[-+]+\s*[|+]?\s*$/gm, " ");
+  s = s.replace(/[#*_>`~|]+/g, " ");
+  s = s.replace(/<[^>]+>/g, " ");
+  const t = String(title || "").trim();
+  if (t.length >= 2) s = s.split(t).join(" ");
+  return s.replace(/\s+/g, " ").trim();
+}
+
+/** Low-signal table/list pages: the title alone carries the language. */
+function titleLanguageHint(title) {
+  const t = String(title || "").toLowerCase().trim();
+  if (!t) return "";
+  if (/\b(?:lijst\s+van|oceaanobservatie|toepassingen|oesterpark(?:en)?|mariene\s+biotechnologie|invasieve\s+soorten|schelpdieren|visserij|zeewier)\b/.test(t)) return "nl";
+  if (/\b(?:processus|itinéraire|durabilité|côtes|gizc|gestion\s+intégrée|zone\s+côtière)\b/.test(t)) return "fr";
+  return "";
+}
+
+/**
+ * 粗略语言判定：en / nl / fr / de / es / it / pt / sv / da / no / pl / zh / ja / ko。
+ * 使用区分性加权停用词：在多种语言中都出现的词按 1/语言数 降权，降低
+ * "in/de/op" 等短词造成的误判；非英文需同时满足最低分、占比和相对优势。
+ * 语言过滤由调用方决定；无法判定时保守返回 en。
+ */
+function detectLanguage(text, title = "") {
+  const sample = languageSample(text, title).slice(0, 8000);
+  const kana = (sample.match(/[\u3040-\u30ff]/g) || []).length;
+  const hangul = (sample.match(/[\uac00-\ud7af]/g) || []).length;
   const cjk = (sample.match(/[\u3400-\u9fff]/g) || []).length;
   const latin = (sample.match(/[A-Za-z]/g) || []).length;
-  if (cjk >= 20 && cjk > latin * 0.5) return "zh";
-  const words = wordTokens(sample);
+  const cjkRatio = cjk + latin ? cjk / (cjk + latin) : 0;
+  const titleCjk = (String(title || "").match(/[\u3400-\u9fff]/g) || []).length;
+  const titleKana = (String(title || "").match(/[\u3040-\u30ff]/g) || []).length;
+  // Chinese Wikipedia titles are a strong signal even when the page has many
+  // English references/URLs; Japanese titles with kana must not be forced to zh.
+  if (titleCjk >= 2 && titleKana === 0 && kana < Math.max(10, cjk * 0.2)) return "zh";
+  if (kana >= 10 && kana > cjk * 0.5) return "ja";
+  if (hangul >= 20) return "ko";
+  if (cjk >= 20 && cjkRatio >= 0.3) return "zh";
+  const hint = titleLanguageHint(title);
+  if (hint) return hint;
+  const words = wordTokens(sample).filter((w) => w.length >= 2);
   if (!words.length) return "en";
   const scores = {};
-  for (const lang of ["en", "nl", "fr"]) {
-    let n = 0;
-    for (const w of words) if (STOPWORDS[lang].has(w)) n++;
-    scores[lang] = n;
+  for (const w of words) {
+    const langs = STOPWORD_LANGS.get(w) || [];
+    if (!langs.length) continue;
+    const weight = 1 / langs.length;
+    for (const lang of langs) scores[lang] = (scores[lang] || 0) + weight;
   }
-  const best = Object.entries(scores).sort((a, b) => b[1] - a[1])[0];
-  if (!best || best[1] < 4) return "en";
-  return best[1] / words.length >= 0.05 ? best[0] : "en";
+  const enScore = scores.en || 0;
+  const ranked = Object.entries(scores)
+    .filter(([lang]) => lang !== "en")
+    .sort((a, b) => b[1] - a[1]);
+  const best = ranked[0];
+  if (!best) return "en";
+  const [lang, score] = best;
+  const second = ranked[1] ? ranked[1][1] : 0;
+  const share = score / words.length;
+  if (score >= 4 && share >= 0.055 && score >= second * 1.25 && score >= enScore * 1.25) return lang;
+  return "en";
+}
+
+/**
+ * Common unambiguous Simplified/Traditional pairs. Avoid characters that are
+ * also normal traditional variants (e.g. 台/臺, 后/後, 里/裡, 系/係, 游/遊,
+ * 征/徵) so scientific text is not misclassified.
+ */
+const HANS_HANT_PAIRS = (
+  "为為 这這 个個 们們 来來 时時 会會 说說 对對 于於 过過 还還 进進 运運 动動 变變 温溫 层層 条條 风風 云雲 极極 区區 岛島 屿嶼 环環 盐鹽 浓濃 发發 学學 国國 际際 关關 统統 观觀 测測 预預 报報 类類 体體 现現 实實 应應 该該 样樣 种種 质質 问問 题題 结結 经經 济濟 开開 护護 资資 气氣 压壓 电電 闪閃 飓颶 龙龍 盖蓋 冻凍 积積 蚀蝕 线線 涡渦 跃躍 沟溝 峡峽 湾灣 带帶 义義 机機 规規 则則 图圖 陆陸 滩灘 滨濱 湿濕 热熱 雾霧 响響 领領 权權 镇鎮 猎獵 态態 么麼 释釋 场場 广廣 厂廠 厅廳 历歷 参參 双雙 号號 吗嗎 员員 团團 园園 围圍 圆圓 坏壞 块塊 坚堅 声聲 处處 备備 复復 头頭 夹夾 夺奪 奖獎 审審 宪憲 宫宮 宽寬 宾賓 导導 尽盡 岁歲 币幣 师師 带帶 帮幫 庆慶 库庫 废廢 异異 弃棄 张張 弹彈 归歸 当當 录錄 总總 恶惡 惊驚 惯慣 愿願 战戰 执執 扩擴 扫掃 扬揚 扰擾 拟擬 拥擁 择擇 换換 据據 损損 摆擺 摄攝 敌敵 数數 断斷 无無 旧舊 显顯 术術 杂雜 构構 枪槍 档檔 梦夢 检檢 楼樓 欧歐 残殘 毁毀 毕畢 汇匯 汉漢 汤湯 沧滄 沪滬 泪淚 泽澤 洁潔 浅淺 浆漿 浇澆 浊濁 润潤 涨漲 渐漸 渔漁 满滿 潜潛 灭滅 灯燈 灵靈 灾災 炉爐 点點 炼煉 烂爛 烧燒 爱愛 爷爺 牵牽 犹猶 独獨 玛瑪 画畫 畅暢 疗療 监監 盘盤 矿礦 码碼 确確 碍礙 礼禮 祸禍 离離 称稱 稳穩 穷窮 竞競 笔筆 笼籠 筑築 简簡 签簽 粮糧 紧緊 纠糾 红紅 约約 级級 纪紀 纯純 纳納 纵縱 纸紙 纹紋 练練 组組 细細 织織 终終 绕繞 绘繪 给給 绝絕 继繼 绩績 续續 维維 绵綿 综綜 绿綠 缓緩 编編 缘緣 缩縮 网網 罗羅 罚罰 习習 联聯 职職 肃肅 肠腸 肤膚 肾腎 肿腫 胀脹 胜勝 脑腦 脸臉 腊臘 腾騰 舰艦 舱艙 艰艱 节節 芦蘆 苏蘇 范範 药藥 获獲 莱萊 莲蓮 蓝藍 虚虛 虫蟲 虽雖 蚁蟻 补補 装裝 见見 视視 览覽 觉覺 触觸 誉譽 计計 认認 讨討 让讓 训訓 议議 记記 讲講 许許 论論 设設 访訪 证證 评評 识識 诉訴 词詞 译譯 试試 诗詩 诚誠 话話 诞誕 询詢 详詳 语語 误誤 请請 读讀 课課 谁誰 调調 谈談 谋謀 谢謝 谨謹 谱譜 贝貝 负負 贡貢 财財 责責 贤賢 败敗 货貨 贩販 贪貪 购購 贯貫 贵貴 买買 费費 贴貼 贷貸 贸貿 贺賀 赏賞 赔賠 赖賴 赚賺 赛賽 赞贊 赠贈 赢贏 趋趨 踪蹤 转轉 轮輪 软軟 轻輕 载載 较較 辅輔 辆輛 输輸 辞辭 边邊 辽遼 达達 迁遷 远遠 违違 连連 迟遲 适適 选選 逊遜 递遞 逻邏 遗遺 邓鄧 邮郵 邻鄰 郑鄭 钢鋼 钦欽 钱錢 钻鑽 铁鐵 铃鈴 铅鉛 铜銅 银銀 铺鋪 链鏈 销銷 锁鎖 锅鍋 键鍵 镜鏡 长長 门門 闭閉 闲閒 间間 闻聞 阀閥 阁閣 阅閱 队隊 阳陽 阴陰 阵陣 阶階 陈陳 险險 随隨 隐隱 难難 静靜 韩韓 页頁 顶頂 项項 顺順 须須 顾顧 顿頓 颂頌 频頻 颗顆 颜顏 额額 飞飛 饭飯 饮飲 饰飾 饱飽 饼餅 馆館 马馬 驱驅 驶駛 驻駐 驾駕 验驗 骑騎 骗騙 鲁魯 鲜鮮 鸟鳥 鸡雞 鸣鳴 鸭鴨 鹅鵝 鹰鷹 麦麥 黄黃 齐齊 齿齒 龄齡 龟龜 专專 辐輻"
+)
+  .split(/\s+/)
+  .filter(Boolean)
+  .map((p) => [p[0], p[1]]);
+
+const HANS_CHARS = new Set(HANS_HANT_PAIRS.map((p) => p[0]));
+const HANT_CHARS = new Set(HANS_HANT_PAIRS.map((p) => p[1]));
+const HANT_TO_HANS = new Map(HANS_HANT_PAIRS.map(([hans, hant]) => [hant, hans]));
+const HANS_TO_HANT = new Map(HANS_HANT_PAIRS.map(([hans, hant]) => [hans, hant]));
+
+/** Normalize both Simplified and Traditional Chinese to a common form for matching. */
+function normalizeChineseForMatch(text) {
+  return toSimplified(text);
+}
+function toSimplified(text) {
+  let out = "";
+  for (const ch of String(text || "")) out += HANT_TO_HANS.get(ch) || ch;
+  return out;
+}
+function toTraditional(text) {
+  let out = "";
+  for (const ch of String(text || "")) out += HANS_TO_HANT.get(ch) || ch;
+  return out;
+}
+function normalizeChineseScript(text, targetScript) {
+  if (targetScript === "Hant") return toTraditional(text);
+  if (targetScript === "Hans") return toSimplified(text);
+  return String(text || "");
+}
+
+/** Return the dominant Chinese script of a text (Hans / Hant / mixed / unknown). */
+function detectChineseScript(text) {
+  const s = String(text || "");
+  let hans = 0;
+  let hant = 0;
+  for (const ch of s) {
+    if (HANS_CHARS.has(ch)) hans++;
+    if (HANT_CHARS.has(ch)) hant++;
+  }
+  const script = hans > hant ? "Hans" : hant > hans ? "Hant" : hans || hant ? "mixed" : "unknown";
+  return { script, hans, hant };
+}
+
+/**
+ * Chinese output must use the source's script. An opposite-script character is
+ * treated as a mismatch (ambiguous characters are excluded from HANS_HANT_PAIRS).
+ */
+function checkChineseScript(text, source) {
+  const qa = detectChineseScript(text);
+  const src = source && typeof source === "object" && source.script ? source : detectChineseScript(source);
+  if (qa.script === "unknown" || src.script === "unknown" || src.script === "mixed") {
+    return { ok: true, hits: [] };
+  }
+  if (src.script === "Hant" && qa.hans > 0) return { ok: false, hits: ["simplified_in_traditional"] };
+  if (src.script === "Hans" && qa.hant > 0) return { ok: false, hits: ["traditional_in_simplified"] };
+  if (qa.script === "mixed") return { ok: false, hits: ["mixed_script"] };
+  return { ok: true, hits: [] };
 }
 
 /** 定义框标签语言（Definitie van / Définition de 优先于正文语言） */
@@ -237,6 +386,13 @@ function cleanInline(text) {
   s = s.replace(/\^\[[^\]]+\]\^/g, "");
   s = s.replace(/\^(?:\[[^\]]+\])+\^/g, "");
   s = s.replace(/\[\d+(?:\s*[,;–—-]\s*\d+)*\]/g, "");
+  // 中文维基常见的存档/引用/失效链接噪声
+  s = s.replace(/[（(][^（）()]*?(?:页面存档备份|存于互联网档案馆|原始内容存档|存档备份|Wayback Machine)[^（）()]*?[）)]/gi, "");
+  s = s.replace(/[（(]\s*(?:原始内容)?存档于[^（）()]*?[）)]/gi, "");
+  s = s.replace(/\[(?:永久失效連結|永久失效链接|失效連結|失效链接|引用错误|引用錯誤)\]/gi, "");
+  s = s.replace(/[，,]\s*页面存档备份[，,]\s*存于互联网档案馆/g, "");
+  s = s.replace(/页面存档备份[，,]\s*存于互联网档案馆/g, "");
+  s = s.replace(/[，,]\s*存于互联网档案馆/g, "");
   // 别名/强调的 markdown 转义
   s = s.replace(/\\(['"\\\[\]{}_*.,;:!?()])/g, "$1");
   // 上下标（~sub~ / ^sup^）；只转换能安全映射的简单内容
@@ -246,7 +402,7 @@ function cleanInline(text) {
   s = s.replace(/<\/?[^>]+>/g, " ");
   s = s.replace(/\s+([,.;:!?])/g, "$1");
   s = s.replace(/,\s*\./g, ".");
-  s = s.replace(/\(\s*\)/g, "").replace(/\[\s*\]/g, "");
+  s = s.replace(/\(\s*\)/g, "").replace(/\[\s*\]/g, "").replace(/（\s*）/g, "");
   s = s.replace(/\.{2,}$/g, ".");
   s = s.replace(/\s+/g, " ").trim();
   return math.restore(s);
@@ -454,7 +610,7 @@ function extractDefinitionBoxes(lines) {
 const NOISE_HEADING_RE =
   /^(?:references?|referenties?|bibliography|bibliografie|bibliographie|literature cited|works cited|sources|bronnen|geraadpleegde bronnen|(?:les\s+)?r[ée]f[ée]rences?|notes\s+et\s+r[ée]f[ée]rences?|sources cit[ée]es|see also|see also:|related articles?|articles? (?:li[ée]s|associ[ée]s|connexes)|external links?|liens externes|externe links?|internal links?|links internes|interne links?|further reading|suggested reading|meer weten|pour en savoir plus|lectures? suppl[ée]mentaires?|disclaimer|avertissement|acknowledg(?:e)?ments?|dankwoord|remerciements|about the authors?|over de auteurs?|à propos des auteurs?|how to cite|hoe verwijzen naar deze pagina|citer cette page|cite this page|citation|categories?|cat[ée]gories?|categorie(?:n|ën)?|licen[cs]e|copyright|auteursrecht|author contributions?|contributors?|wetenschappelijke naam|scientific name|gallery|galerie|afbeeldingen|photos?|article reviewed by|zie ook|voir aussi|contents?|table of contents)\b/i;
 const NOISE_HEADING_ZH_RE =
-  /^(?:参考文献|參考文獻|参考资料|參考資料|参见|參見|參考|参考|另见|另見|外部链接|外部連結|外部連接|分类|分類|扩展阅读|延伸阅读|延伸閱讀|注释|註釋|脚注|註腳|相关条目|相關條目|目录|目錄|维基百科|維基百科|教学目标|教學目標|学习目标|學習目標|更新说明|更新說明|访问方式|訪問方式|适用对象|適用對象|先修知识|先修知識)(?:\s|$)/i;
+  /^(?:参考文献|參考文獻|参考资料|參考資料|参考来源|參考來源|参见|參見|請參閱|请参阅|另见|另見|參考|参考|另見|外部链接|外部連結|外部連接|其他链接|其他連結|相关链接|相關連結|分类|分類|扩展阅读|延伸阅读|延伸閱讀|注释|註釋|脚注|註腳|相关条目|相關條目|引用书籍|引用書籍|引用文献|引用文獻|参考书目|參考書目|书目|書目|来源|來源|目录|目錄|维基百科|維基百科|教学目标|教學目標|学习目标|學習目標|更新说明|更新說明|访问方式|訪問方式|适用对象|適用對象|先修知识|先修知識|领土主张|領土主張|对人的影响|對人的影響|对原住民的影响|對原住民的影響|海路航运|海路航運|旅游业|旅遊業|旅游|旅遊|航运|航運|航道|狩猎|狩獵|主权|主權|法律地位)(?:\s|$)/i;
 
 const NOISE_LINE_RES = [
   /^The main author of this article/i,
@@ -491,11 +647,19 @@ const NOISE_LINE_RES = [
   /^\*{3,}$/,
   /^\*?\[(?:查|论|論|编|編|參|参|閱|阅)\]\s*[:：]/,
   /^\*\[(?:查|论|論|编|編)\]/,
+  /^\[(?:永久失效連結|永久失效链接|失效連結|失效链接|引用错误|引用錯誤)\]/,
+  /^\[[^\]]*(?:页面存档|存于互联网档案馆|原始内容存档)[^\]]*\]$/,
 ];
 
 function isNoiseHeading(h) {
   const heading = String(h || "").trim();
   return NOISE_HEADING_RE.test(heading) || NOISE_HEADING_ZH_RE.test(heading);
+}
+
+function isSectionNoise(sec) {
+  if (!sec) return false;
+  const path = Array.isArray(sec.path) && sec.path.length ? sec.path : [sec.heading];
+  return path.some((h) => isNoiseHeading(h));
 }
 
 function isNoiseLine(line) {
@@ -540,8 +704,43 @@ function stripPlaceholderBlocks(lines) {
 }
 
 /** 去掉导言开头连续的短导航行（如 MediaWiki 页面导航列表），至少 3 个短块才处理 */
+const ZH_NAVBOX_MARK_RE = /系列條目|系列条目|查·论·编|查·論·編|论·编|論·編|(?:^|\n)\s*展开(?:背景|影響|影响|人物|历史|歷史)?\s*(?:\n|$)|(?:^|\n)\s*展開(?:背景|影響|人物|歷史)?\s*(?:\n|$)/;
+
+/**
+ * Chinese Wikipedia articles often start with a large series/navbox block
+ * ("系列條目 … 展开背景 …") before the actual lead.  The navigation lines used
+ * to survive cleaning and became the "lead", so the main-definition target
+ * landed on the navbox and the real lead definition was never selected.
+ * Remove leading navbox blocks only when the first block is clearly a navbox.
+ */
+function stripLeadingChineseNavbox(text) {
+  const raw = String(text || "").trim();
+  if (!raw) return raw;
+  const paras = raw.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  if (paras.length < 2) return raw;
+  if (!ZH_NAVBOX_MARK_RE.test(paras[0])) return raw;
+  let i = 0;
+  while (i < paras.length) {
+    const p = paras[i];
+    const lines = p.split(/\n/).map((l) => l.trim()).filter(Boolean);
+    const marker = ZH_NAVBOX_MARK_RE.test(p);
+    const proseLine = lines.find(
+      (l) =>
+        l.length >= 50 &&
+        /[。！？.!?]$/.test(l) &&
+        /(?:是指|是|包括|為|有|會|能|可|由|在|於|將|導致|形成|表示|顯示)/.test(l) &&
+        !isCaptionLine(l) &&
+        !/^[*#\-]/.test(l)
+    );
+    if (i > 0 && !marker && proseLine) break;
+    i++;
+  }
+  return paras.slice(i).join("\n\n");
+}
+
 function stripLeadingShortBlocks(text) {
-  const paras = String(text || "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const withoutNavbox = stripLeadingChineseNavbox(text);
+  const paras = String(withoutNavbox || "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
   let i = 0;
   while (i < paras.length) {
     const p = paras[i];
@@ -549,7 +748,7 @@ function stripLeadingShortBlocks(text) {
     else break;
   }
   if (i >= 3 && i < paras.length) return paras.slice(i).join("\n\n");
-  return String(text || "").trim();
+  return String(withoutNavbox || "").trim();
 }
 
 /** 去掉由长横线界定的公式/信息框（MinerU/wikitext 转换后的伪表格） */
@@ -598,6 +797,10 @@ function isCaptionLine(t, site) {
   if (!s) return false;
   const hasCjk = /[\u3400-\u9fff]/.test(s);
   if (hasCjk && s.length <= 220) {
+    // Strong image-caption/legend cues (e.g. "…浮标分布，颜色编码代表…").
+    if (/(?:颜色编码|顏色編碼|色彩编码|色彩編碼|颜色代表|顏色代表|颜色表示|顏色表示|红色表示|紅色表示|蓝色表示|藍色表示|绿色表示|綠色表示|黑線|黑线|紅線|红线|藍線|蓝线|曲線|曲线|色標|色标|图例|圖例|上圖|上图|下圖|下图|左圖|右圖|左图|右图|图中|圖中|图上|圖上)/.test(s) && s.length <= 180 && !/[？?]$/.test(s)) {
+      return true;
+    }
     if (/(?:图|圖|图表|圖表|示意图|示意圖|卫星图|衛星圖|卫星图像|衛星圖像|水汽|照片|动画|動畫|影像|插图|插圖|图片|圖片|示意图|分布图|分布圖)/.test(s) && !/[？?]$/.test(s)) {
       // Avoid dropping real prose that merely mentions a figure inline with a full sentence about the topic.
       if (/^(?:在这张|在這張|上[图圖]|如[图圖]|图\s*\d|圖\s*\d|左[图圖]|右[图圖]|北半球|南半球|地球|卫星|衛星|自|从|從)/.test(s) || s.length <= 120 || /(?:的|是|为|為)?(?:图表|圖表|示意图|示意圖|照片|动画|動畫|影像|插图|插圖|卫星图像|衛星圖像)\s*$/.test(s)) {
@@ -981,15 +1184,16 @@ function questionHeadingText(h) {
 
 function normalizeQuestion(q) {
   return String(q || "")
+    .normalize("NFKC")
     .toLowerCase()
     .replace(/[“”"«»]/g, "")
     .replace(/\s+/g, " ")
-    .replace(/[?.!]+$/g, "")
+    .replace(/[?？.。!！]+$/g, "")
     .trim();
 }
 
 function normalizeAnswer(a) {
-  return String(a || "").replace(/\s+/g, " ").trim();
+  return String(a || "").normalize("NFKC").replace(/\s+/g, " ").trim();
 }
 
 function slugify(s) {
@@ -1020,7 +1224,7 @@ function extractSourceBlocks(md) {
   const lead = stripLeadingShortBlocks(cleanWikiLines(doc.leadLines));
   const sections = doc.sections.map((sec) => ({
     ...sec,
-    noise: isNoiseHeading(sec.heading),
+    noise: isSectionNoise(sec),
     body: cleanWikiLines(sec.bodyLines),
   }));
   const blocks = [];
@@ -1154,83 +1358,109 @@ function prepareArticle(md, opts = {}) {
   const includeLead = o.includeLead !== false;
   const includeSections = o.includeSections !== false;
   const includeGlossary = o.includeGlossary !== false;
-  const langFilter = String(o.language || "all").toLowerCase();
+  const langFilterRaw = String(o.language || "en,zh").toLowerCase();
+  const langParts = langFilterRaw.split(/[\s,]+/).filter(Boolean);
+  const allowAllLangs = langFilterRaw === "all" || langParts.includes("all");
 
   const doc = parseDocument(md);
   const title = doc.title || String(opts.fileStem || "wiki").replace(/\.md$/i, "");
-  const language = detectLanguage(title + "\n" + String(md || "").slice(0, 8000));
   const source = parseSourceHeader(md, opts.manifestEntry, opts.relFile);
-  const domain = scoreDomain(title, String(md || ""));
   const aliases = extractAliases(title, doc, source);
   const baseOpts = { ...o, maxAnswerChars: Number(o.maxAnswerChars) || MAX_ANSWER };
-  if (langFilter && langFilter !== "all" && language !== langFilter) {
-    return {
-      filtered: true,
-      title,
-      language,
-      questionLanguage: language,
-      source,
-      subject: title,
-      aliases,
-      domain,
-      glossary: false,
-      segments: [],
-      stats: zeroStats(),
-      skipReasons: ["language_filtered"],
-      rejectedParagraphs: [],
-      opts: baseOpts,
-    };
-  }
-  if (deadline && source.updated && String(source.updated).slice(0, 10) < deadline) {
-    return {
-      filtered: true,
-      title,
-      language,
-      questionLanguage: language,
-      source,
-      subject: title,
-      aliases,
-      domain,
-      glossary: false,
-      segments: [],
-      stats: zeroStats(),
-      skipReasons: ["stale_source:updated_" + String(source.updated).slice(0, 10)],
-      rejectedParagraphs: [],
-      opts: baseOpts,
-    };
-  }
-  if (minDomain > 0 && domain.score < minDomain) {
-    return {
-      filtered: true,
-      title,
-      language,
-      questionLanguage: language,
-      source,
-      subject: title,
-      aliases,
-      domain,
-      glossary: false,
-      segments: [],
-      stats: zeroStats(),
-      skipReasons: ["domain_filtered:score_" + domain.score + "_below_" + minDomain],
-      rejectedParagraphs: [],
-      opts: baseOpts,
-    };
-  }
-  const qLang = questions.questionLanguageFor(language, o.questionLanguage);
-  const glossary = isGlossaryPage(title);
   const allDefs = extractDefinitionBoxes(doc.lines);
   const defs = includeDefs ? allDefs : [];
+  const glossary = isGlossaryPage(title);
   const subject =
     allDefs.length === 1
       ? allDefs[0].term || questions.normalizeTitleSubject(title)
       : questions.normalizeTitleSubject(title);
+
+  // Pre-clean once: domain scoring, language detection, page-type detection and
+  // segment building must all use the same cleaned正文 (not raw markdown with
+  // metadata, navigation, references and course advertising).
+  const cleanOpts = { ...o, site: source.site };
+  const cleanedLead = stripLeadingShortBlocks(cleanWikiLines(doc.leadLines, cleanOpts));
+  const cleanedSections = doc.sections.map((sec) => {
+    const noise = isSectionNoise(sec);
+    return { ...sec, noise, body: noise ? "" : cleanWikiLines(sec.bodyLines, cleanOpts) };
+  });
+  const cleanedBody = [
+    ...allDefs.map((d) => d.text),
+    cleanedLead,
+    ...cleanedSections.filter((s) => !s.noise).map((s) => s.body),
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const languageSampleText = cleanedLead && cleanedLead.length >= 200 ? cleanedLead : cleanedBody;
+  const language = detectLanguage(languageSampleText, title);
+  const domain = scoreDomain(title, cleanedBody);
+  const chineseScript = detectChineseScript(title + "\n" + cleanedBody);
+  let pageTypes = { types: [], hardReject: false, reasons: [] };
+  try {
+    const pageTypeMod = require("./page-types");
+    if (pageTypeMod && typeof pageTypeMod.detectPageTypes === "function") {
+      const pt = pageTypeMod.detectPageTypes({
+        title,
+        lead: cleanedLead,
+        body: cleanedBody,
+        filename: opts.fileStem || opts.relFile || "",
+      });
+      if (pt && Array.isArray(pt.types)) pageTypes = pt;
+    }
+  } catch {
+    /* optional module: keep a permissive fallback */
+  }
+
+  const filteredBase = {
+    filtered: true,
+    title,
+    language,
+    questionLanguage: language,
+    source,
+    subject,
+    aliases,
+    domain,
+    pageTypes,
+    chineseScript,
+    glossary,
+    segments: [],
+    stats: zeroStats(),
+    rejectedParagraphs: [],
+    opts: baseOpts,
+  };
+  if (!allowAllLangs && !langParts.includes(language)) {
+    return { ...filteredBase, skipReasons: ["language_filtered"] };
+  }
+  if (pageTypes.hardReject) {
+    return {
+      ...filteredBase,
+      skipReasons: ["page_type_filtered:" + (pageTypes.types || []).join("+")],
+    };
+  }
+  if (deadline && source.updated && String(source.updated).slice(0, 10) < deadline) {
+    return {
+      ...filteredBase,
+      skipReasons: ["stale_source:updated_" + String(source.updated).slice(0, 10)],
+    };
+  }
+  if (minDomain > 0 && domain.score < minDomain) {
+    return {
+      ...filteredBase,
+      skipReasons: ["domain_filtered:score_" + domain.score + "_below_" + minDomain],
+    };
+  }
+  const qLang = questions.questionLanguageFor(language, o.questionLanguage);
   const stats = zeroStats();
   const segments = [];
   const rejected = [];
 
   // 1) Definition boxes
   for (const d of defs) {
+    const defLanguage = detectLanguage(d.text, title);
+    if (!allowAllLangs && !langParts.includes(defLanguage)) {
+      stats.skippedParagraphs++;
+      continue;
+    }
     if (!meaningful(d.text, minDef, 2)) continue;
     if (looksLikeMathLost(d.text)) {
       rejected.push({ section: "Definition", block_id: "definition:" + d.line, paragraph_index: 0, reason: "math_lost", text: d.text.slice(0, 260) });
@@ -1262,16 +1492,19 @@ function prepareArticle(md, opts = {}) {
 
   // 2) Lead — short glossary/encyclopedia entries (AMS etc.) keep the first
   //    substantive lead paragraph as a definition even when < minLeadChars.
-  const lead = includeLead ? stripLeadingShortBlocks(cleanWikiLines(doc.leadLines, { ...o, site: source.site })) : "";
+  const lead = includeLead ? cleanedLead : "";
   const leadParas = splitParagraphs(lead);
-  const substantiveSection = doc.sections.some(
-    (sec) => !isNoiseHeading(sec.heading) && cleanWikiLines(sec.bodyLines, { ...o, site: source.site }).trim().length > 0
-  );
+  const substantiveSection = cleanedSections.some((sec) => !sec.noise && sec.body.trim().length > 0);
   const shortEntry = !allDefs.length && !substantiveSection;
   const leadMinNormal = effectiveMinChars(language, minLead);
   const leadMin = shortEntry ? Math.min(leadMinNormal, 60) : leadMinNormal;
   let keptLead = false;
   leadParas.forEach((p, idx) => {
+    const leadLanguage = detectLanguage(p, title);
+    if (!allowAllLangs && !langParts.includes(leadLanguage)) {
+      stats.skippedParagraphs++;
+      return;
+    }
     if (looksLikeMathLost(p)) {
       rejected.push({ section: "Lead", block_id: "lead", paragraph_index: idx, reason: "math_lost", text: p.slice(0, 260) });
       stats.skippedParagraphs++;
@@ -1321,8 +1554,8 @@ function prepareArticle(md, opts = {}) {
 
   // 3) Sections / glossary terms
   if (includeSections || (includeGlossary && glossary)) {
-    for (const sec of doc.sections) {
-      if (isNoiseHeading(sec.heading)) {
+    for (const sec of cleanedSections) {
+      if (sec.noise) {
         stats.skippedSections++;
         continue;
       }
@@ -1332,8 +1565,13 @@ function prepareArticle(md, opts = {}) {
         stats.skippedSections++;
         continue;
       }
-      const body = cleanWikiLines(sec.bodyLines, { ...o, site: source.site });
+      const body = sec.body;
       if (!body) {
+        stats.skippedSections++;
+        continue;
+      }
+      const secLanguage = detectLanguage(body, sec.heading);
+      if (!allowAllLangs && !langParts.includes(secLanguage)) {
         stats.skippedSections++;
         continue;
       }
@@ -1440,6 +1678,16 @@ function prepareArticle(md, opts = {}) {
     }
   }
 
+  // The article's first QA must be its main definition. Mark the segment that
+  // should carry it (definition box first, otherwise the first lead chunk).
+  if (!glossary && allDefs.length <= 1) {
+    const target =
+      segments.find((s) => s.kind === "definition" && s.keepDeterministic) ||
+      segments.find((s) => s.sourceField === "lead" && s.paragraphIndex === 0 && (s.chunkIndex || 0) === 0);
+    if (target) target.mainDefinitionTarget = true;
+  }
+  const mainDefinitionRequired = !glossary && allDefs.length <= 1 && segments.some((s) => s.mainDefinitionTarget);
+
   return {
     filtered: false,
     title,
@@ -1449,7 +1697,10 @@ function prepareArticle(md, opts = {}) {
     subject,
     aliases,
     domain,
+    pageTypes,
+    chineseScript,
     glossary,
+    mainDefinitionRequired,
     doc,
     allDefs,
     segments,
@@ -1545,7 +1796,10 @@ function gateAndBuildQa({ qas, baseQuestion, answer, seg, prep, stats, rejected,
 }
 
 function qaTokens(s) {
-  return (String(s || "").toLowerCase().match(/[a-z0-9à-ÿ]+|[\u3400-\u9fff]/g) || []).filter((t) => t.length > 1);
+  const raw = String(s || "").normalize("NFKC").toLowerCase();
+  const latin = (raw.match(/[a-z0-9à-ÿ]+/g) || []).filter((t) => t.length > 1);
+  const cjk = raw.match(/[\u3400-\u9fff]/g) || [];
+  return [...latin, ...cjk];
 }
 
 function jaccard(a, b) {
@@ -1557,12 +1811,184 @@ function jaccard(a, b) {
   return inter / (A.size + B.size - inter);
 }
 
+function componentNormalize(s) {
+  return String(s || "")
+    .toLowerCase()
+    .replace(/(?:\b[xyz]\b|[xyz]\s*(?:分量|component)|component\s+[xyz]|\b[xyz]\s+(?:axis|direction))/g, " comp ")
+    .replace(/\b(?:eastward|westward|northward|southward|zonal|meridional)\b/g, " comp ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function hasComponentMarker(s) {
+  return /(?:\b[xyz]\b|[xyz]\s*(?:分量|component)|component\s+[xyz]|\b[xyz]\s+(?:axis|direction)|∂[xyz]|∂Φ\s*\/\s*∂[xyz]|\b(?:eastward|westward|northward|southward|zonal|meridional)\b)/i.test(String(s || ""));
+}
+
+/** Distinct x/y/z component equations must not be merged by string similarity. */
+function isComponentVariantQa(a, b) {
+  if (!hasComponentMarker(a.question) || !hasComponentMarker(b.question)) return false;
+  if (!hasComponentMarker(a.answer) || !hasComponentMarker(b.answer)) return false;
+  return componentNormalize(a.question) === componentNormalize(b.question);
+}
+
+function isPrefixExtensionQuestion(shortQ, longQ) {
+  const s = normalizeQuestion(shortQ);
+  const l = normalizeQuestion(longQ);
+  if (!s || !l || s.length < 12 || !l.startsWith(s)) return false;
+  const rest = l.slice(s.length);
+  return /^\s*(?:,|;|:|\band\b|\bwhile\b|\bwhereas\b|\bplus\b|以及|并且|並|并|和|及)/i.test(rest);
+}
+
+function tokenContainment(smallerAnswer, largerAnswer) {
+  const small = new Set(qaTokens(smallerAnswer));
+  if (!small.size) return 0;
+  const large = new Set(qaTokens(largerAnswer));
+  let inter = 0;
+  for (const t of small) if (large.has(t)) inter++;
+  return inter / small.size;
+}
+
+/** "What is X?" vs "What is X and how..." — the shorter atomic QA should win. */
+function isPrefixNearDuplicate(a, b) {
+  let shortQa;
+  let longQa;
+  if (isPrefixExtensionQuestion(a.question, b.question)) {
+    shortQa = a;
+    longQa = b;
+  } else if (isPrefixExtensionQuestion(b.question, a.question)) {
+    shortQa = b;
+    longQa = a;
+  } else {
+    return false;
+  }
+  const shortAns = qaTokens(shortQa.answer).length <= qaTokens(longQa.answer).length ? shortQa.answer : longQa.answer;
+  const longAns = shortAns === shortQa.answer ? longQa.answer : shortQa.answer;
+  return tokenContainment(shortAns, longAns) >= 0.6;
+}
+
+function isShorterPrefixQuestion(newQ, oldQ) {
+  return isPrefixExtensionQuestion(newQ.question, oldQ.question);
+}
+
 /** String-approximation semantic duplicate check (question and answer both near-identical). */
 function isNearDuplicateQa(a, b) {
+  if (isComponentVariantQa(a, b)) return false;
+  if (isPrefixNearDuplicate(a, b)) return true;
   const qSim = jaccard(qaTokens(a.question), qaTokens(b.question));
   const aSim = jaccard(qaTokens(a.answer), qaTokens(b.answer));
   if (qSim >= 0.8 && aSim >= 0.6) return true;
   if (aSim >= 0.88 && Math.abs(String(a.answer || "").length - String(b.answer || "").length) <= 40) return true;
+  return false;
+}
+
+function normalizeDefinitionName(s) {
+  let t = normalizeChineseForMatch(String(s || "")).toLowerCase();
+  t = t.replace(/\([^)]*\)|（[^）]*）/g, " ");
+  t = t.replace(/^(?:the|a|an)\s+/i, "");
+  t = t.replace(/[^\p{L}\p{N}\s'-]/gu, " ");
+  t = t.replace(/\s+/g, " ").trim();
+  return t;
+}
+
+const NON_PLURAL_S_WORDS = new Set(
+  "series species physics mathematics statistics dynamics economics politics ethics acoustics optics hydraulics mechanics logistics genetics analysis basis crisis thesis hypothesis synthesis prognosis diagnosis".split(" ")
+);
+
+function singularizeLastWord(text) {
+  const parts = String(text || "").split(" ");
+  if (!parts.length) return text;
+  const i = parts.length - 1;
+  const w = parts[i];
+  if (!w || NON_PLURAL_S_WORDS.has(w)) return text;
+  if (w.length > 3 && /ies$/i.test(w)) parts[i] = w.slice(0, -3) + "y";
+  else if (w.length > 3 && /(?:ches|shes|xes|zes|ses|oes)$/i.test(w)) parts[i] = w.slice(0, -2);
+  else if (w.length > 2 && /s$/i.test(w) && !/(?:ss|us|is|ics|sis|xis|ysis|osis|esis|asis)$/i.test(w)) parts[i] = w.slice(0, -1);
+  return parts.join(" ");
+}
+
+function definitionCandidates(names) {
+  const out = [];
+  const seen = new Set();
+  const add = (raw, allowExtra) => {
+    const base = normalizeDefinitionName(raw);
+    if (!base || base.length < 2) return;
+    for (const text of new Set([base, singularizeLastWord(base)])) {
+      if (!text) continue;
+      const key = (allowExtra ? "E:" : "X:") + text;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ text, allowExtra });
+    }
+  };
+  for (const raw of names || []) {
+    const s = String(raw || "");
+    if (!s.trim()) continue;
+    add(s, false);
+    const parts = s
+      .split(/\s+(?:and|of|in|on|for|to|with)\s+|[:;,]|\s+-\s+|—|\s+(?:的|在|与|與|和|及|对|對|的)\s*/i)
+      .map((x) => x.trim())
+      .filter(Boolean);
+    if (parts.length > 1) for (const p of parts) add(p, true);
+  }
+  return out;
+}
+
+function normalizeQuestionObject(question) {
+  let q = String(question || "").trim();
+  if (/[\u3400-\u9fff]/.test(q)) {
+    q = normalizeChineseForMatch(q);
+    q = q.replace(/^(?:什么是|什麼是|何谓|何謂|何为|何為)\s*/i, "");
+    q = q.replace(/^(.+?)(?:是什么|是什麼|指什么|指什麼)\s*[？?]?\s*$/i, "$1");
+  } else {
+    q = q.replace(/^(?:what|which)\s+(?:is|are|was|were)\s+(?:called\s+)?/i, "");
+    q = q.replace(/^what\s+is\s+meant\s+by\s+/i, "");
+    q = q.replace(/^(?:the|a|an)\s+/i, "");
+  }
+  q = q.replace(/[?？].*$/, "").replace(/[.。!！]+$/g, "").trim();
+  q = q.replace(/[^\p{L}\p{N}\s'-]/gu, " ");
+  q = q.replace(/^(?:the|a|an)\s+/i, "");
+  return q.replace(/\s+/g, " ").trim();
+}
+
+function definitionTokens(text) {
+  const s = String(text || "").toLowerCase();
+  const latin = s.match(/[a-z0-9à-ÿßœæøłśżźćń]+/gi) || [];
+  const cjk = [...(s.match(/[\u3400-\u9fff]/g) || [])];
+  return [...latin.map((x) => x.toLowerCase()), ...cjk];
+}
+
+/**
+ * True when the question is a "What is <article subject>?" definition.
+ * Split-title components may absorb one modifier (e.g. "tsunami warning" for
+ * "Detection, Warning, and Forecasting"), but ordinary subtypes may not
+ * (e.g. "flood tide" must not count as the main definition of "Tides").
+ */
+function isMainDefinitionQuestion(question, names) {
+  const q = normalizeQuestionObject(question);
+  if (!q) return false;
+  // "What are meddies?" is also a valid main definition for the article
+  // "meddy": singularize the question's last word in addition to the title.
+  const variants = [q];
+  const singularQ = singularizeLastWord(q);
+  if (singularQ && singularQ !== q) variants.push(singularQ);
+  const tokenVariants = variants.map((v) => definitionTokens(v)).filter((v) => v.length);
+  if (!tokenVariants.length) return false;
+  for (const cand of definitionCandidates(names)) {
+    const cTokens = definitionTokens(cand.text);
+    if (!cTokens.length) continue;
+    const cSet = new Set(cTokens);
+    for (let vi = 0; vi < tokenVariants.length; vi++) {
+      const qTokens = tokenVariants[vi];
+      const qSet = new Set(qTokens);
+      if (cand.text === variants[vi] || cTokens.join(" ") === qTokens.join(" ")) return true;
+      let inter = 0;
+      for (const t of cSet) if (qSet.has(t)) inter++;
+      const union = cSet.size + qSet.size - inter;
+      const sim = union ? inter / union : 0;
+      if (sim >= 0.8) return true;
+      if (cand.allowExtra && inter === cSet.size && qSet.size <= cSet.size + 1) return true;
+    }
+  }
   return false;
 }
 
@@ -1586,22 +2012,58 @@ function finalizeArticle(prep, qas, rejected = [], opts = {}, extra = {}) {
       continue;
     }
     const nearIdx = deduped.findIndex((x) => isNearDuplicateQa(x, q));
-    if (nearIdx >= 0) continue;
+    if (nearIdx >= 0) {
+      // Prefer the shorter atomic question when one is a prefix extension of
+      // the other (e.g. "What is X?" vs "What is X and how...?").
+      if (isShorterPrefixQuestion(q, deduped[nearIdx])) {
+        deduped[nearIdx] = q;
+        seenQ.set(qKey, nearIdx);
+        seenA.add(aKey);
+      }
+      continue;
+    }
     seenA.add(aKey);
     seenQ.set(qKey, deduped.length);
     deduped.push(q);
   }
 
-  let finalQas = deduped;
+  const mainNames = [prep.title, prep.subject, ...(prep.aliases || [])].filter(Boolean);
+  const reviewNeeded = [];
+  let ordered = deduped;
+  const mainIdx = deduped.findIndex((q) => isMainDefinitionQuestion(q.question, mainNames));
+  if (mainIdx > 0) {
+    ordered = [deduped[mainIdx], ...deduped.slice(0, mainIdx), ...deduped.slice(mainIdx + 1)];
+  } else if (mainIdx < 0 && prep.mainDefinitionRequired) {
+    reviewNeeded.push({
+      type: "missing_main_definition",
+      reason: "missing_main_definition",
+      text: `The accepted QA do not contain a main definition of "${prep.title}".`,
+    });
+  }
+
+  let finalQas = ordered;
   const maxQa = Number(prep.opts.maxQaPerArticle) || 0;
   const skipReasons = [];
   if (maxQa > 0 && finalQas.length > maxQa) {
-    finalQas = finalQas.slice(0, maxQa);
+    const keepFirst = finalQas.length && isMainDefinitionQuestion(finalQas[0].question, mainNames) ? 1 : 0;
+    const rest = finalQas.slice(keepFirst);
+    const keepCount = Math.max(0, maxQa - keepFirst);
+    const picked = [];
+    if (keepCount >= rest.length) picked.push(...rest);
+    else if (keepCount > 0) {
+      for (let i = 0; i < keepCount; i++) {
+        picked.push(rest[Math.min(rest.length - 1, Math.floor(((i + 0.5) * rest.length) / keepCount))]);
+      }
+    }
+    finalQas = [...finalQas.slice(0, keepFirst), ...picked];
     skipReasons.push("max_qa_per_article_capped");
   }
 
   const fileKey = String(opts.relFile || opts.fileStem || prep.title);
-  const idBase = `${slugify(opts.fileStem || prep.title)}-${shortHash(fileKey)}`;
+  const collectionKey = String(
+    opts.collection || (opts.wikiRoot ? path.basename(String(opts.wikiRoot)) : "")
+  );
+  const idBase = `${slugify(opts.fileStem || prep.title)}-${shortHash(fileKey + "|" + collectionKey)}`;
   finalQas = finalQas.map((q, idx) => ({ ...q, id: `${idBase}-q${idx + 1}` }));
 
   stats.qas = finalQas.length;
@@ -1622,10 +2084,14 @@ function finalizeArticle(prep, qas, rejected = [], opts = {}, extra = {}) {
     source: prep.source,
     aliases: prep.aliases || [],
     domain: prep.domain || null,
+    pageTypes: prep.pageTypes || null,
+    chineseScript: prep.chineseScript || null,
+    mainDefinitionRequired: !!prep.mainDefinitionRequired,
     qas: finalQas,
     skipReasons,
     stats,
     rejectedParagraphs: rejected.slice(),
+    reviewNeeded,
   };
   if (extra && extra.llm) {
     out.llm = extra.llm;
@@ -1645,6 +2111,8 @@ function extractWikiQAs(md, opts = {}) {
       source: prep.source,
       aliases: prep.aliases || [],
       domain: prep.domain || null,
+      pageTypes: prep.pageTypes || null,
+      chineseScript: prep.chineseScript || null,
       qas: [],
       skipReasons: prep.skipReasons && prep.skipReasons.length ? prep.skipReasons : ["language_filtered"],
       stats: prep.stats,
@@ -1715,6 +2183,7 @@ function buildQaRows(article, opts = {}) {
     ...(q.residueCheck ? { residueCheck: q.residueCheck } : {}),
     ...(q.evidenceCheck ? { evidenceCheck: q.evidenceCheck } : {}),
     ...(q.sentenceCheck ? { sentenceCheck: q.sentenceCheck } : {}),
+    ...(q.judgeCheck ? { judgeCheck: q.judgeCheck } : {}),
   }));
 }
 
@@ -1726,6 +2195,11 @@ module.exports = {
   MAX_ANSWER,
   TEMPLATES: questions.TEMPLATES,
   detectLanguage,
+  detectChineseScript,
+  checkChineseScript,
+  toSimplified,
+  toTraditional,
+  normalizeChineseScript,
   parseSourceHeader,
   parseDocument,
   extractDefinitionBoxes,
@@ -1745,6 +2219,9 @@ module.exports = {
   applyDefinitionAlias,
   splitLongParagraph,
   isNearDuplicateQa,
+  isMainDefinitionQuestion,
+  normalizeQuestion,
+  normalizeAnswer,
   isFormulaFragment,
   isCaptionLine,
   isCourseDescriptionParagraph,

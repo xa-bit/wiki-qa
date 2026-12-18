@@ -1,678 +1,593 @@
 {
-  "generated_at": "2026-12-17T22:47:32.567Z",
-  "total_entries": 90,
-  "total_qa_before": 1031,
-  "total_qa_after": 1177,
-  "entries_with_more_qa": [
-    {
-      "collection": "AMS Glossary of Meteorology",
-      "file": "high-level-thunderstorm.md",
-      "before": 2,
-      "after": 4,
-      "added": 3
-    },
-    {
-      "collection": "AMS Glossary of Meteorology",
-      "file": "soil-temperature.md",
-      "before": 2,
-      "after": 3,
-      "added": 2
-    },
-    {
-      "collection": "AMS Glossary of Meteorology",
-      "file": "surf-zone.md",
-      "before": 1,
-      "after": 2,
-      "added": 2
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "00902 - Gridded Forecast Verification and Bias Correction.md",
-      "before": 2,
-      "after": 3,
-      "added": 2
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "10253 - Freezing Spray Science.md",
-      "before": 1,
-      "after": 2,
-      "added": 2
-    },
-    {
-      "collection": "NOAA JetStream",
-      "file": "Bow Echoes.md",
-      "before": 14,
-      "after": 20,
-      "added": 18
-    },
-    {
-      "collection": "NOAA JetStream",
-      "file": "Constant Pressure Charts_ 500 mb.md",
-      "before": 9,
-      "after": 18,
-      "added": 15
-    },
-    {
-      "collection": "NOAA JetStream",
-      "file": "Global Atmospheric Circulations.md",
-      "before": 15,
-      "after": 17,
-      "added": 13
-    },
-    {
-      "collection": "NOAA JetStream",
-      "file": "Hurricane Damage Potential.md",
-      "before": 14,
-      "after": 18,
-      "added": 15
-    },
-    {
-      "collection": "NOAA JetStream",
-      "file": "Life Cycle of a Thunderstorm.md",
-      "before": 5,
-      "after": 9,
-      "added": 9
-    },
-    {
-      "collection": "NOAA JetStream",
-      "file": "Radar Images_ Precipitation Estimation.md",
-      "before": 5,
-      "after": 6,
-      "added": 3
-    },
-    {
-      "collection": "NOAA JetStream",
-      "file": "Sea Water.md",
-      "before": 15,
-      "after": 20,
-      "added": 18
-    },
-    {
-      "collection": "NOAA JetStream",
-      "file": "The Atmospheric Window.md",
-      "before": 9,
-      "after": 13,
-      "added": 8
-    },
-    {
-      "collection": "NOAA JetStream",
-      "file": "The Positive and Negative Side of Lightning.md",
-      "before": 12,
-      "after": 16,
-      "added": 13
-    },
-    {
-      "collection": "NOAA JetStream",
-      "file": "Tides.md",
-      "before": 16,
-      "after": 31,
-      "added": 24
-    },
-    {
-      "collection": "NOAA JetStream",
-      "file": "Tsunami Generation_ Volcanoes.md",
-      "before": 5,
-      "after": 9,
-      "added": 8
-    },
-    {
-      "collection": "NOAA JetStream",
-      "file": "Types of Derechos.md",
-      "before": 14,
-      "after": 15,
-      "added": 11
-    },
-    {
-      "collection": "NOAA JetStream",
-      "file": "Weather Models.md",
-      "before": 20,
-      "after": 25,
-      "added": 19
-    },
-    {
-      "collection": "NOAA Resource Collections",
-      "file": "Climate data monitoring.md",
-      "before": 4,
-      "after": 7,
-      "added": 7
-    },
-    {
-      "collection": "NOAA Resource Collections",
-      "file": "El Niño and La Niña.md",
-      "before": 8,
-      "after": 9,
-      "added": 7
-    },
-    {
-      "collection": "NOAA Resource Collections",
-      "file": "Ocean acidification.md",
-      "before": 11,
-      "after": 13,
-      "added": 12
-    },
-    {
-      "collection": "NOAA Resource Collections",
-      "file": "Ocean floor features.md",
-      "before": 25,
-      "after": 31,
-      "added": 22
-    },
-    {
-      "collection": "NOAA Resource Collections",
-      "file": "Oil spills.md",
-      "before": 25,
-      "after": 29,
-      "added": 19
-    },
-    {
-      "collection": "NOAA Resource Collections",
-      "file": "Tides.md",
-      "before": 61,
-      "after": 68,
-      "added": 42
-    },
-    {
-      "collection": "NOAA Resource Collections",
-      "file": "Tsunamis.md",
-      "before": 16,
-      "after": 19,
-      "added": 15
-    },
-    {
-      "collection": "costal wiki",
-      "file": "4-(dimethylbutylamino)diphenylamin.md",
-      "before": 6,
-      "after": 10,
-      "added": 10
-    },
-    {
-      "collection": "costal wiki",
-      "file": "Aegean Islands.md",
-      "before": 9,
-      "after": 13,
-      "added": 10
-    },
-    {
-      "collection": "costal wiki",
-      "file": "Amerikaanse zwaardschede.md",
-      "before": 43,
-      "after": 50,
-      "added": 40
-    },
-    {
-      "collection": "costal wiki",
-      "file": "Application of data loggers to seabirds.md",
-      "before": 7,
-      "after": 12,
-      "added": 11
-    },
-    {
-      "collection": "costal wiki",
-      "file": "Artificial Neural Networks and coastal applications.md",
-      "before": 92,
-      "after": 107,
-      "added": 94
-    },
-    {
-      "collection": "costal wiki",
-      "file": "Bar.md",
-      "before": 5,
-      "after": 10,
-      "added": 7
-    },
-    {
-      "collection": "costal wiki",
-      "file": "Beach Cusps.md",
-      "before": 35,
-      "after": 44,
-      "added": 37
-    },
-    {
-      "collection": "costal wiki",
-      "file": "Bedforms and roughness.md",
-      "before": 109,
-      "after": 137,
-      "added": 119
-    },
-    {
-      "collection": "costal wiki",
-      "file": "Buoyancy.md",
-      "before": 1,
-      "after": 2,
-      "added": 1
-    },
-    {
-      "collection": "中文维基百科",
-      "file": "全球暖化在北极的影响.md",
-      "before": 122,
-      "after": 154,
-      "added": 133
-    },
-    {
-      "collection": "中文维基百科",
-      "file": "北大西洋涛动.md",
-      "before": 22,
-      "after": 26,
-      "added": 25
-    },
-    {
-      "collection": "中文维基百科",
-      "file": "地球長波輻射.md",
-      "before": 11,
-      "after": 13,
-      "added": 9
-    },
-    {
-      "collection": "中文维基百科",
-      "file": "墨西哥灣暖流.md",
-      "before": 3,
-      "after": 5,
-      "added": 4
-    },
-    {
-      "collection": "中文维基百科",
-      "file": "季节性滞后.md",
-      "before": 2,
-      "after": 3,
-      "added": 1
-    }
-  ],
-  "entries_with_fewer_qa": [
-    {
-      "collection": "AMS Glossary of Meteorology",
-      "file": "albedometer.md",
-      "before": 2,
-      "after": 1,
-      "removed": 1
-    },
-    {
-      "collection": "AMS Glossary of Meteorology",
-      "file": "barotropic-disturbance.md",
-      "before": 3,
-      "after": 2,
-      "removed": 2
-    },
-    {
-      "collection": "AMS Glossary of Meteorology",
-      "file": "regional-meteorological-center.md",
-      "before": 1,
-      "after": 0,
-      "removed": 1
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "00106 - Feature Identification Exercises_ Clouds, Snow, and Ice Using MODIS.md",
-      "before": 1,
-      "after": 0,
-      "removed": 1
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "00523 - Nearshore Wave Modeling.md",
-      "before": 2,
-      "after": 0,
-      "removed": 2
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "00743 - Bias Correction of NWP Model Data.md",
-      "before": 2,
-      "after": 0,
-      "removed": 2
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "00985 - Satellite Monitoring of Atmospheric Composition.md",
-      "before": 1,
-      "after": 0,
-      "removed": 1
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "01082 - Tropical Synoptic Meteorology Curriculum Package.md",
-      "before": 3,
-      "after": 0,
-      "removed": 3
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "01157 - NWP Essentials_ Precipitation and Clouds.md",
-      "before": 2,
-      "after": 1,
-      "removed": 2
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "01272 - Using NWP Lightning Products in Forecasting.md",
-      "before": 2,
-      "after": 0,
-      "removed": 2
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "01408 - Basic Satellite and NWP Integration.md",
-      "before": 3,
-      "after": 1,
-      "removed": 3
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "10053 - NWP_ Applications of Probabilistic Principles.md",
-      "before": 1,
-      "after": 0,
-      "removed": 1
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "10165 - NBM Precipitation Products.md",
-      "before": 2,
-      "after": 0,
-      "removed": 2
-    },
-    {
-      "collection": "NOAA JetStream",
-      "file": "Detection, Warning, and Forecasting.md",
-      "before": 28,
-      "after": 19,
-      "removed": 22
-    },
-    {
-      "collection": "NOAA JetStream",
-      "file": "National Hurricane Center Tropical Cyclone Forecast_Advisory.md",
-      "before": 14,
-      "after": 13,
-      "removed": 13
-    },
-    {
-      "collection": "NOAA Resource Collections",
-      "file": "Classroom-ready data resources.md",
-      "before": 4,
-      "after": 2,
-      "removed": 2
-    },
-    {
-      "collection": "NOAA Resource Collections",
-      "file": "Climate.md",
-      "before": 3,
-      "after": 2,
-      "removed": 2
-    },
-    {
-      "collection": "NOAA Resource Collections",
-      "file": "Historical data resources.md",
-      "before": 11,
-      "after": 2,
-      "removed": 11
-    },
-    {
-      "collection": "NOAA Resource Collections",
-      "file": "Ocean and freshwater data resources.md",
-      "before": 17,
-      "after": 5,
-      "removed": 15
-    },
-    {
-      "collection": "NOAA Resource Collections",
-      "file": "Real-time data resources.md",
-      "before": 9,
-      "after": 2,
-      "removed": 8
-    },
-    {
-      "collection": "costal wiki",
-      "file": "Boulogne-sur-Mer.md",
-      "before": 5,
-      "after": 4,
-      "removed": 3
-    },
-    {
-      "collection": "costal wiki",
-      "file": "Bricqueville-sur-Mer.md",
-      "before": 5,
-      "after": 1,
-      "removed": 4
-    },
-    {
-      "collection": "costal wiki",
-      "file": "Cancale.md",
-      "before": 5,
-      "after": 2,
-      "removed": 4
-    }
-  ],
-  "entries_now_zero": [
-    {
-      "collection": "AMS Glossary of Meteorology",
-      "file": "regional-meteorological-center.md",
-      "before": 1
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "00106 - Feature Identification Exercises_ Clouds, Snow, and Ice Using MODIS.md",
-      "before": 1
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "00523 - Nearshore Wave Modeling.md",
-      "before": 2
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "00743 - Bias Correction of NWP Model Data.md",
-      "before": 2
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "00985 - Satellite Monitoring of Atmospheric Composition.md",
-      "before": 1
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "01082 - Tropical Synoptic Meteorology Curriculum Package.md",
-      "before": 3
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "01272 - Using NWP Lightning Products in Forecasting.md",
-      "before": 2
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "10053 - NWP_ Applications of Probabilistic Principles.md",
-      "before": 1
-    },
-    {
-      "collection": "COMET MetEd",
-      "file": "10165 - NBM Precipitation Products.md",
-      "before": 2
-    }
-  ],
-  "entries_quality_hits": [],
-  "specific_cited_questions_after": [],
-  "collection_totals": {
-    "AMS Glossary of Meteorology": {
-      "before": 32,
-      "after": 33,
-      "entries": 15,
-      "added": 18,
-      "removed": 17
-    },
-    "COMET MetEd": {
-      "before": 29,
-      "after": 14,
-      "entries": 15,
-      "added": 12,
-      "removed": 27
-    },
-    "NOAA JetStream": {
-      "before": 195,
-      "after": 249,
-      "entries": 15,
-      "added": 199,
-      "removed": 145
-    },
-    "NOAA Resource Collections": {
-      "before": 213,
-      "after": 208,
-      "entries": 15,
-      "added": 148,
-      "removed": 153
-    },
-    "costal wiki": {
-      "before": 330,
-      "after": 400,
-      "entries": 15,
-      "added": 334,
-      "removed": 264
-    },
-    "中文维基百科": {
-      "before": 232,
-      "after": 273,
-      "entries": 15,
-      "added": 230,
-      "removed": 189
+  "generated_at": "2026-12-18T01:24:42.461Z",
+  "scope": {
+    "top_overview_selection": "original 90 top-overview entries",
+    "costal_generated_entries": 197,
+    "union_entries": 272,
+    "top_overview_selection_file": "/tmp/wiki-qa-top-overview-regression/selection.json",
+    "costal_override": "--max-per-collection \"costal wiki=45\""
+  },
+  "model": {
+    "provider": "opencode-go",
+    "endpoint": "https://opencode.ai/inference/go/openai/v1",
+    "generator": "deepseek-v4.1-flash",
+    "judge": "deepseek-v4.1-flash",
+    "same_model_judge": true,
+    "verify": true,
+    "maxQaPerArticle": 40,
+    "language": "en,zh"
+  },
+  "before": {
+    "top_overview": {
+      "entries": 81,
+      "qa": 1177,
+      "per_collection": {
+        "AMS Glossary of Meteorology": {
+          "entries": 14,
+          "qa": 33
+        },
+        "COMET MetEd": {
+          "entries": 7,
+          "qa": 14
+        },
+        "NOAA JetStream": {
+          "entries": 15,
+          "qa": 249
+        },
+        "NOAA Resource Collections": {
+          "entries": 15,
+          "qa": 208
+        },
+        "costal wiki": {
+          "entries": 15,
+          "qa": 400
+        },
+        "中文维基百科": {
+          "entries": 15,
+          "qa": 273
+        }
+      }
+    },
+    "production": {
+      "files": 2511,
+      "qa": 11860,
+      "per_collection": {
+        "AMS Glossary of Meteorology": {
+          "files": 1818,
+          "qa": 3770
+        },
+        "COMET MetEd": {
+          "files": 173,
+          "qa": 275
+        },
+        "NOAA JetStream": {
+          "files": 125,
+          "qa": 2003
+        },
+        "NOAA Resource Collections": {
+          "files": 27,
+          "qa": 380
+        },
+        "costal wiki": {
+          "files": 197,
+          "qa": 2723
+        },
+        "中文维基百科": {
+          "files": 171,
+          "qa": 2709
+        }
+      }
     }
   },
-  "details": {
-    "detection": {
-      "before": [
-        "What is a tsunami warning center?",
-        "What event prompted the creation of a number of new tsunami warning centers?",
-        "Why were most tsunami warning centers created?",
-        "What are the main functions of the U.S. tsunami warning centers?",
-        "What event led to the establishment of the Pacific Tsunami Warning Center in Hawaii?",
-        "Which areas does the Pacific Tsunami Warning Center provide tsunami messages for?",
-        "Which regions does the National Tsunami Warning Center (NTWC) provide tsunami messages for?",
-        "What must tsunami warning center scientists be able to do to provide timely, reliable, and accurate tsunami warnings and forecasts?",
-        "What information do tsunami warning center scientists depend on to provide timely tsunami warnings and forecasts?",
-        "What does \"seismic\" mean?",
-        "What do seismic networks consist of, and how do they transmit information to warning centers?",
-        "How much faster do seismic waves travel than tsunamis?",
-        "Why is information about an earthquake available before information about a tsunami it may have generated?",
-        "What information do warning center scientists use to decide whether an earthquake could have generated a tsunami?",
-        "How quickly can tsunami warning center scientists issue initial messages after an earthquake for U.S. and Canadian coasts?",
-        "What do initial tsunami warning messages provide?",
-        "What may tsunami messages include when a tsunami is suspected?",
-        "Through which channels and to whom are tsunami messages sent?",
-        "What do warning center scientists use water-level network data for after deciding a tsunami is possible?",
-        "What is the full name of the DART system used for tsunami detection?",
-        "How do DART systems measure a passing tsunami in the deep ocean?",
-        "How many DART systems make up the U.S. tsunami detection network, and where are they located?",
-        "What determines how long it takes to detect a tsunami?",
-        "What is the normal time frame for detecting a tsunami?",
-        "What inputs do tsunami forecast models use to show how a tsunami will move across the ocean?",
-        "What impact information do tsunami forecasts provide for specific coastal locations?",
-        "What information helps warning center scientists decide whether to adjust or cancel tsunami messages?",
-        "What do tsunami forecasts provide to local officials to guide evacuation decisions?"
-      ],
-      "after": [
-        "What is a tsunami warning center?",
-        "What information do tsunami warning center scientists depend on to detect and analyze earthquakes and observe tsunamis?",
-        "What does the term \"seismic\" mean?",
-        "What do seismic networks consist of, and what do their stations do?",
-        "How much faster do seismic waves travel than tsunamis?",
-        "Why is information about an earthquake available before information about a tsunami it may have generated?",
-        "What preliminary seismic information do warning center scientists use to decide whether an earthquake could have generated a tsunami?",
-        "Why must tsunami warning decisions rely on preliminary earthquake information rather than waiting for tsunami data?",
-        "What alert levels are provided in initial tsunami messages?",
-        "What information do initial tsunami messages contain besides alert levels?",
-        "What information do tsunami messages include when a tsunami is suspected?",
-        "What is the purpose of monitoring water-level network data after a tsunami is considered possible?",
-        "How do DART systems measure a passing tsunami?",
-        "In which ocean basins and seas are the U.S. DART systems located?",
-        "What determines how long it takes to detect a tsunami?",
-        "What is the normal time frame for detecting a tsunami?",
-        "What inputs do tsunami forecast models use to simulate tsunami movement and coastal impacts?",
-        "What impact information do tsunami forecasts provide for specific coastal locations?",
-        "What do updated tsunami messages provide to local officials?"
+  "after": {
+    "top_overview": {
+      "entries": 102,
+      "qa": 1225,
+      "per_collection": {
+        "AMS Glossary of Meteorology": {
+          "entries": 12,
+          "qa": 27,
+          "eligible": 1812,
+          "max_entries": 15,
+          "contributed_entries": 12
+        },
+        "COMET MetEd": {
+          "entries": 5,
+          "qa": 7,
+          "eligible": 171,
+          "max_entries": 15,
+          "contributed_entries": 5
+        },
+        "NOAA JetStream": {
+          "entries": 15,
+          "qa": 213,
+          "eligible": 125,
+          "max_entries": 15,
+          "contributed_entries": 15
+        },
+        "NOAA Resource Collections": {
+          "entries": 11,
+          "qa": 157,
+          "eligible": 23,
+          "max_entries": 15,
+          "contributed_entries": 11
+        },
+        "costal wiki": {
+          "entries": 45,
+          "qa": 648,
+          "eligible": 123,
+          "max_entries": 45,
+          "contributed_entries": 45
+        },
+        "中文维基百科": {
+          "entries": 14,
+          "qa": 173,
+          "eligible": 169,
+          "max_entries": 15,
+          "contributed_entries": 14
+        }
+      }
+    },
+    "production": {
+      "files": 2423,
+      "qa": 10427,
+      "processed": 3313,
+      "total": 5646,
+      "pending": 2333,
+      "per_collection": {
+        "AMS Glossary of Meteorology": {
+          "files": 1812,
+          "qa": 3699,
+          "processed": 2382,
+          "total": 2630,
+          "overview_parts": 21
+        },
+        "COMET MetEd": {
+          "files": 171,
+          "qa": 268,
+          "processed": 311,
+          "total": 311,
+          "overview_parts": 2
+        },
+        "NOAA JetStream": {
+          "files": 125,
+          "qa": 1911,
+          "processed": 134,
+          "total": 134,
+          "overview_parts": 3
+        },
+        "NOAA Resource Collections": {
+          "files": 23,
+          "qa": 322,
+          "processed": 28,
+          "total": 28,
+          "overview_parts": 1
+        },
+        "costal wiki": {
+          "files": 123,
+          "qa": 1724,
+          "processed": 240,
+          "total": 1829,
+          "overview_parts": 3
+        },
+        "中文维基百科": {
+          "files": 169,
+          "qa": 2503,
+          "processed": 218,
+          "total": 714,
+          "overview_parts": 2
+        }
+      },
+      "knowledge_type_counts": {
+        "definition": 3481,
+        "classification": 983,
+        "quantitative": 1100,
+        "mechanism": 1557,
+        "relation": 2818,
+        "other": 428,
+        "regulation": 60
+      },
+      "time_sensitivity_counts": {
+        "stable": 10427
+      },
+      "domain_counts": {
+        "1:adjacent": 503,
+        "2:meteorology_climate": 2135,
+        "3:ocean_coast": 605,
+        "0:unrelated": 70
+      }
+    }
+  },
+  "costal": {
+    "top_overview_before": {
+      "entries": 15,
+      "qa": 400
+    },
+    "top_overview_after": {
+      "entries": 45,
+      "qa": 648
+    },
+    "entry_ratio": 3,
+    "qa_ratio": 1.62,
+    "per_wiki_before": {
+      "files": 197,
+      "qa": 2723,
+      "overview_parts": 13
+    },
+    "per_wiki_after": {
+      "files": 123,
+      "qa": 1724,
+      "overview_parts": 3
+    },
+    "per_wiki_qa_ratio": 0.63,
+    "note": "按条目数 3x；按 QA 数 1.62x（过滤/单篇 cap 40 后单篇 QA 减少）；per-wiki QA 总数因过滤下降。"
+  },
+  "filters": {
+    "language_whitelist": "en,zh",
+    "costal_filtered_entries": 62,
+    "costal_language_filtered": 17,
+    "costal_page_type_filtered": 35,
+    "costal_domain_filtered": 9,
+    "page_type_hard_reject_types": [
+      "quiz_test",
+      "data_resource_catalog",
+      "admin_regional_case",
+      "policy_management_case",
+      "directory_link_list"
+    ]
+  },
+  "postprocess": {
+    "exact_duplicate_groups_removed": 48,
+    "exact_rows_removed": 57,
+    "history_rows_removed": 165,
+    "history_type": 159,
+    "historical_event": 4,
+    "specific_date_event": 2,
+    "non_en_zh_rows_removed": 36,
+    "chinese_script_rows_converted": 599,
+    "acronym_rows_expanded": 102,
+    "missing_main_definition_reviews_added": 40
+  },
+  "top_overview_audit": {
+    "totals": {
+      "manifests": 6,
+      "total_files": 5646,
+      "processed_entries": 3313,
+      "pending_entries": 2333,
+      "entries_with_qa": 102,
+      "qa_total": 1225
+    },
+    "duplicates": {
+      "question_groups": 0,
+      "duplicate_question_rows": 0,
+      "cross_entry_groups": 0,
+      "cross_entry_rows": 0,
+      "cross_collection_groups": 0,
+      "cross_collection_rows": 0,
+      "within_entry_groups": 0,
+      "within_entry_rows": 0,
+      "duplicate_id_groups": 0,
+      "duplicate_id_rows": 0,
+      "near_duplicate_pairs_within_entry": 0,
+      "near_duplicate_samples": []
+    },
+    "main_definition": {
+      "entries_with_qa": 102,
+      "first_is_main": 63,
+      "first_is_title_definition_loose": 46,
+      "main_later": 0,
+      "missing": 39,
+      "missing_loose": 37,
+      "review_missing": 18,
+      "samples_missing": [
+        {
+          "entry": "AMS Glossary of Meteorology|precipitation-area.md",
+          "first": "What is a precipitation area on a synoptic surface chart?",
+          "main": "(none)"
+        },
+        {
+          "entry": "COMET MetEd|00204 - Landfalling Fronts and Cyclones.md",
+          "first": "What effects can prefrontal conditions have on coastal flow and precipitation?",
+          "main": "(none)"
+        },
+        {
+          "entry": "COMET MetEd|01157 - NWP Essentials_ Precipitation and Clouds.md",
+          "first": "Why do convection and rainfall formation require parameterisation in numerical weather prediction models?",
+          "main": "(none)"
+        },
+        {
+          "entry": "COMET MetEd|01408 - Basic Satellite and NWP Integration.md",
+          "first": "Why must forecasters identify when NWP output diverges from observed conditions in the short-term range?",
+          "main": "(none)"
+        },
+        {
+          "entry": "COMET MetEd|10253 - Freezing Spray Science.md",
+          "first": "What is freezing spray?",
+          "main": "(none)"
+        },
+        {
+          "entry": "COMET MetEd|10328 - Satellite Analysis of Fog in Warm Water Areas.md",
+          "first": "What challenges are involved in identifying and monitoring fog over near-shore, offshore, and high seas areas?",
+          "main": "(none)"
+        },
+        {
+          "entry": "NOAA JetStream|Constant Pressure Charts_ 500 mb.md",
+          "first": "If meteorologists could examine only one upper air chart, which chart would be their top choice?",
+          "main": "(none)"
+        },
+        {
+          "entry": "NOAA JetStream|Detection, Warning, and Forecasting.md",
+          "first": "What information sources do tsunami warning center scientists depend on to detect and analyze earthquakes and tsunamis?",
+          "main": "(none)"
+        }
       ]
     },
-    "tides": {
-      "before": [
-        "What are tides, and how often do they typically reach high and low?",
-        "What causes tides?",
-        "What is the key to understanding ocean tides in terms of gravitational forces?",
-        "What prevents the Earth from being stretched and pulled apart by tidal forces?",
-        "How are the two tidal bulges described mathematically using vectors?",
-        "Why are consecutive high tides nearly the same height regardless of the Moon's position?",
-        "What is a diurnal tide?",
-        "What characterizes mixed tides?",
-        "How does the Moon's distance from Earth affect tide height during its orbit?",
-        "How does the Moon's orbital inclination affect the tidal bulge?",
-        "How many times do the Earth, Moon, and Sun form a line and a right angle during one lunar orbit?",
-        "What is a spring tide?",
-        "What is a neap tide?",
-        "What daily tidal pattern occurs at Santa Barbara, CA?",
-        "When does the greatest difference between high and low tide occur?",
-        "When does the smallest difference between high and low tide occur?"
-      ],
-      "after": [
-        "What are tides?",
-        "What is a flood tide?",
-        "What is an ebb tide?",
-        "What causes tides?",
-        "How does the Sun's gravitational pull on the Earth compare with the Moon's?",
-        "How does the Moon's tidal pull on the Earth compare with the Sun's?",
-        "Why do we observe tides as the Earth rotates?",
-        "What does the Moon's tidal pull produce in the ocean water?",
-        "How long does one rotation of the Earth take, during which observers pass beneath the tidal bulge?",
-        "Why does the Moon's gravitational pull produce a bulge of ocean water on the side of the Earth facing away from the Moon as well as on the side facing it?",
-        "What do gravitational forces do to the Earth and its oceans in the context of tides?",
-        "What are ocean tides the most visible indication of?",
-        "How does the strength of gravitational pull change as the distance between two objects decreases?",
-        "How does the Moon's gravitational pull vary across the Earth from the near side to the far side?",
-        "Why does a second tidal bulge form on the side of the Earth farthest from the Moon?",
-        "What prevents Earth's own gravity from stretching and pulling the planet apart?",
-        "How are the two tidal bulges described mathematically using vectors?",
-        "How do consecutive high tides compare in height regardless of the Moon's position?",
-        "Why is the tidal bulge on the side of the Earth facing the Moon essentially the same as the bulge on the opposite side?",
-        "What is a diurnal tide?",
-        "What are mixed tides?",
-        "How much can the Earth–Moon distance vary over the Moon's 28-day orbit?",
-        "What are perigee and apogee, and how do they affect tide height?",
-        "How does the Moon's orbital inclination affect the tidal bulge?",
-        "How many times do the Earth, Moon, and Sun form a line and a right angle during one lunar orbit?",
-        "What is a spring tide?",
-        "What is a neap tide?",
-        "How many high and low tides occur daily at Santa Barbara, CA?",
-        "How do the two daily ebb and flow cycles at Santa Barbara, CA compare in magnitude?",
-        "What are the greatest differences in height between high and low tide, and when do they occur?",
-        "What are the smallest differences in height between high and low tide, and when do they occur?"
-      ],
-      "after_answers": [
-        "Tides are a type of wave motion consisting of a change in ocean water level that typically reaches a high and a low twice a day, about six hours apart; this pattern is called a semi-diurnal tide.",
-        "A flood tide, also called a flow, is the change from low tide to high tide.",
-        "An ebb tide is the change from high tide to low tide.",
-        "Tides result from the pull of gravity from the Earth alone, between the Earth and the Moon, and between the Earth and the Sun.",
-        "Because of the larger mass of the Sun, the Sun's gravitational pull on the Earth is about 178 times stronger than the Moon's gravitational pull on the Earth.",
-        "Because the Moon is much closer to the Earth, the Moon's tidal pull on the Earth is over twice that of the Sun's, even though the Sun's overall gravitational pull is far stronger.",
-        "As the Earth makes each 24-hour rotation, we pass under the areas where the tidal force acts on the water, so observing the tides is actually seeing the result of the Earth rotating under the tidal bulge.",
-        "The Moon's tidal pull produces a bulge in the ocean water on either side of the Earth, almost in line with the position of the Moon.",
-        "The Earth completes one rotation every 24 hours, and during that rotation observers pass under the areas where the tidal force acts on the water.",
-        "Gravitational forces pull not only the oceans but the entire Earth itself, and the pull is uneven between the side of the Earth closest to the Moon, the side farthest away, and all points in between, because gravity becomes stronger as the distance between two objects decreases. Ocean tides are the most visible indication of this pull, and the result is a bulge in the ocean water on either side of the Earth, almost in line with the Moon's position.",
-        "Gravitational forces pull not only the oceans closer to the Moon but also the entire Earth itself.",
-        "Ocean tides are the most visible indication of the gravitational pull acting on the entire Earth.",
-        "The pull of gravity becomes stronger as the distance between two objects decreases.",
-        "The Moon's gravitational pull is uneven across the Earth: it pulls a little harder on the part of the Earth closest to the Moon than at the center of the Earth (point \"O\"), and the pull is weakest at the point farthest from the Moon (point \"F\").",
-        "Because the gravitational pull is weakest at the point farthest from the Moon, the planet is slightly stretched toward the Moon, and water on the far side essentially lags behind, creating the second bulge.",
-        "Earth's own gravity pulling its own mass together prevents the planet from being stretched and pulled apart.",
-        "The two tidal bulges are described by subtracting the Moon's mid-range gravitational pull at the center of the Earth from both the stronger pull at the point closest to the Moon (point \"C\") and the weaker pull at the point farthest from the Moon (point \"F\"), leaving two smaller forces: one directed toward the Moon and one directed away from it.",
-        "Consecutive high tides are nearly the same height each time, regardless of whether the Moon is overhead or on the opposite side of the Earth.",
-        "The tidal bulge on both sides of the Earth is essentially the same because the difference in gravitational force is constant across the Earth.",
-        "A diurnal tide is a tidal pattern in which a location experiences only one high tide and one low tide each day.",
-        "Mixed tides are tidal patterns in which successive high-water and low-water marks differ appreciably.",
-        "Because both the Moon's and the Earth's orbits are ellipses rather than circles, the distance between the Earth and Moon can vary by up to 13,000 miles (31,000 km) over the Moon's 28-day orbit.",
-        "Perigee is the Moon's closest point to the Earth and apogee is its farthest point. Because tidal force increases with decreasing distance, tides are higher when the Moon is at perigee and lower when it is at apogee.",
-        "The Moon's orbit is inclined 5° relative to the Earth's rotation, so the north/south orientations of the tidal bulge vary across the Northern and Southern Hemispheres during the 28-day orbital period.",
-        "As the Moon completes one orbit around the Earth, the Earth, Moon, and Sun twice form a line and twice form a right angle.",
-        "A spring tide is the tide that occurs when the Moon, Earth, and Sun are in line around full and new moons, producing the largest difference between high and low tide; the name comes from the water springing or rising up.",
-        "A neap tide is the tide that occurs seven days after either a full or new moon, when the Earth, Moon, and Sun form a right angle and the pull of the Moon and Sun partially cancel each other out. A neap tide has the smallest difference between high and low tide.",
-        "Santa Barbara, CA experiences two high tides and two low tides daily.",
-        "At Santa Barbara, CA, one of the two daily ebb and flow cycles is greater than the other.",
-        "The greatest difference in height occurs around new and full moons, measuring 6.27 ft. (1.91 m) and 7.18 ft. (2.19 m) respectively.",
-        "The smallest difference in height occurs at both first- and last-quarter moon phases, measuring 4.72 ft. (1.44 m) and 3.16 ft. (0.96 m) respectively. Local influences affect the actual timing of spring and neap tides, so they may not align precisely with the phases of the moon."
-      ]
+    "metadata": {
+      "rows": 1225,
+      "generator": {
+        "llm": 1225
+      },
+      "model_id": {
+        "deepseek-v4.1-flash": 1225
+      },
+      "knowledge_type": {
+        "definition": 300,
+        "quantitative": 169,
+        "relation": 407,
+        "mechanism": 185,
+        "classification": 92,
+        "other": 65,
+        "regulation": 7
+      },
+      "time_sensitivity": {
+        "stable": 1225
+      },
+      "missing_time_sensitivity": 0,
+      "missing_evidence": 0,
+      "judge_required": 1225,
+      "judge_present": 1225,
+      "judge_missing": 0,
+      "judge_valid": 1225,
+      "judge_invalid_fields": {},
+      "judge_missing_quality": 0,
+      "judge_quality_invalid": 0,
+      "source_block_id": 1225,
+      "missing_source_block_id": 0,
+      "source_model_other": []
+    },
+    "categories": {
+      "product_resource": 1,
+      "data_access": 5,
+      "admin_policy_tourism_shipping": 7,
+      "year_specific": 8,
+      "compound_question": 15
+    },
+    "language": {
+      "by_entry": {
+        "en": 88,
+        "zh": 14
+      },
+      "non_en_zh_rows": 0,
+      "chinese_script": {
+        "entries_checked": 14,
+        "mismatches": 0,
+        "samples": []
+      }
+    },
+    "overview_layout": {
+      "file": "/Users/xsc/d/try/wiki/overview.md",
+      "bytes": 2299163,
+      "tables": 102,
+      "colgroups": 102,
+      "colgroups_50_50": 102,
+      "table_layout_fixed": 102,
+      "cell_wrappers": 2133,
+      "all_tables_have_50_50_colgroup": true,
+      "all_tables_fixed": true
     }
-  }
+  },
+  "full_audit": {
+    "totals": {
+      "manifests": 6,
+      "total_files": 5646,
+      "processed_entries": 3313,
+      "pending_entries": 2333,
+      "entries_with_qa": 2423,
+      "qa_total": 10427
+    },
+    "duplicates": {
+      "question_groups": 0,
+      "duplicate_question_rows": 0,
+      "cross_entry_groups": 0,
+      "cross_entry_rows": 0,
+      "cross_collection_groups": 0,
+      "cross_collection_rows": 0,
+      "within_entry_groups": 0,
+      "within_entry_rows": 0,
+      "duplicate_id_groups": 0,
+      "duplicate_id_rows": 0,
+      "near_duplicate_pairs_within_entry": 10,
+      "near_duplicate_samples": [
+        {
+          "entry": "AMS Glossary of Meteorology|convection-cell.md",
+          "q1": "What is a convection cell?",
+          "q2": "What is a convection cell, and how is it isolated?"
+        },
+        {
+          "entry": "AMS Glossary of Meteorology|net-terrestrial-radiation.md",
+          "q1": "What is net terrestrial radiation, also called net outgoing IR?",
+          "q2": "What is net terrestrial radiation?"
+        },
+        {
+          "entry": "中文维基百科|2007年千島群島地震.md",
+          "q1": "海嘯注意警報對應的海嘯波高大約是多少？",
+          "q2": "海嘯警報對應的海嘯波高大約是多少？"
+        },
+        {
+          "entry": "中文维基百科|Polar Class.md",
+          "q1": "PC 5 等级对应的冰况描述和世界气象组织海冰命名法中的冰厚度是什么？",
+          "q2": "PC 7 等级对应的冰况描述和世界气象组织海冰命名法中的冰厚度是什么？"
+        },
+        {
+          "entry": "中文维基百科|上近滨海帶.md",
+          "q1": "在1英尺深的水池中，波長1英尺的波浪能否引起底部水的運動？",
+          "q2": "在1英尺深的水池中，波長2英尺的波浪能否引起底部水的運動？"
+        },
+        {
+          "entry": "中文维基百科|关于气候变化的科学共识.md",
+          "q1": "全球科學界根據現有證據對氣候變化的主要根源達成了什麼共識？",
+          "q2": "全球科學界對氣候變化的主要根源達成什麼共識？"
+        },
+        {
+          "entry": "中文维基百科|北印度洋环流.md",
+          "q1": "北印度洋夏季盛行什么季风，洋流如何流动并形成何种环流？",
+          "q2": "北印度洋冬季盛行什么季风，洋流如何流动并形成何种环流？"
+        },
+        {
+          "entry": "中文维基百科|印度洋偶極.md",
+          "q1": "正偶極發生時，印度洋西側與東側的海面溫度及大氣對流分別有何變化？",
+          "q2": "負偶極發生時，印度洋西側與東側的海面溫度及大氣對流分別有何變化？"
+        },
+        {
+          "entry": "中文维基百科|国际标准大气.md",
+          "q1": "1976标准大气中，对流层顶的位势高度和层底温度是多少？",
+          "q2": "1976标准大气中，中间层顶的位势高度和层底温度是多少？"
+        },
+        {
+          "entry": "中文维基百科|鹽度.md",
+          "q1": "鹽度計算中，C(S, t, 0)表示什麼？",
+          "q2": "鹽度計算中，C(KCl, t, 0)表示什麼？"
+        }
+      ]
+    },
+    "main_definition": {
+      "entries_with_qa": 2423,
+      "first_is_main": 1131,
+      "first_is_title_definition_loose": 1555,
+      "main_later": 22,
+      "missing": 1270,
+      "missing_loose": 797,
+      "review_missing": 40,
+      "samples_missing": [
+        {
+          "entry": "AMS Glossary of Meteorology|absolute-instability.md",
+          "first": "What is absolute instability in the atmosphere, as defined by a superadiabatic lapse rate?",
+          "main": "(none)"
+        },
+        {
+          "entry": "AMS Glossary of Meteorology|absolute-temperature-extremes.md",
+          "first": "What is a climatological record of temperature extremes?",
+          "main": "(none)"
+        },
+        {
+          "entry": "AMS Glossary of Meteorology|absolute-temperature-scale.md",
+          "first": "What is the absolute temperature scale also known as?",
+          "main": "(none)"
+        },
+        {
+          "entry": "AMS Glossary of Meteorology|accretion.md",
+          "first": "What is accretion in cloud physics?",
+          "main": "(none)"
+        },
+        {
+          "entry": "AMS Glossary of Meteorology|accumulated-temperature.md",
+          "first": "What is accumulated temperature, also called cumulative temperature, in Great Britain?",
+          "main": "(none)"
+        },
+        {
+          "entry": "AMS Glossary of Meteorology|actual-pressure.md",
+          "first": "What is actual pressure as measured at the level of the barometer?",
+          "main": "(none)"
+        },
+        {
+          "entry": "AMS Glossary of Meteorology|adiabatic-saturation-pressure.md",
+          "first": "What is adiabatic saturation pressure, also known as condensation pressure?",
+          "main": "(none)"
+        },
+        {
+          "entry": "AMS Glossary of Meteorology|advanced-microwave-sounding-unit.md",
+          "first": "What are the two components of the Advanced Microwave Sounding Unit (AMSU) instrument suite?",
+          "main": "(none)"
+        }
+      ]
+    },
+    "metadata": {
+      "rows": 10427,
+      "generator": {
+        "llm": 10427
+      },
+      "model_id": {
+        "deepseek-v4.1-flash": 10258,
+        "deepseek-flash": 169
+      },
+      "knowledge_type": {
+        "definition": 3481,
+        "classification": 983,
+        "quantitative": 1100,
+        "mechanism": 1557,
+        "relation": 2818,
+        "other": 428,
+        "regulation": 60
+      },
+      "time_sensitivity": {
+        "stable": 10427
+      },
+      "missing_time_sensitivity": 0,
+      "missing_evidence": 0,
+      "judge_required": 10427,
+      "judge_present": 2301,
+      "judge_missing": 8126,
+      "judge_valid": 2301,
+      "judge_invalid_fields": {},
+      "judge_missing_quality": 0,
+      "judge_quality_invalid": 0,
+      "source_block_id": 10427,
+      "missing_source_block_id": 0,
+      "source_model_other": []
+    },
+    "categories": {
+      "compound_question": 550,
+      "site_observation": 16,
+      "admin_policy_tourism_shipping": 52,
+      "year_specific": 85,
+      "data_access": 38,
+      "organization_actor_definition": 45,
+      "acronym_unexpanded": 30,
+      "historical_event": 7,
+      "literature_credit": 2,
+      "formula_figure_reference": 15,
+      "product_resource": 19,
+      "relative_time": 7
+    },
+    "language": {
+      "by_entry": {
+        "en": 2257,
+        "zh": 166
+      },
+      "manifest_non_en_zh_entries": 0,
+      "non_en_zh_rows": 0,
+      "chinese_script": {
+        "entries_checked": 166,
+        "mismatches": 0,
+        "samples": []
+      }
+    },
+    "manifest_llm": [
+      {
+        "config": {
+          "provider": "opencode-go",
+          "endpoint": "https://opencode.ai/inference/go/openai/v1",
+          "model_id": "deepseek-v4.1-flash",
+          "judge_model_id": "deepseek-v4.1-flash",
+          "verify": true
+        },
+        "manifests": 6
+      }
+    ]
+  },
+  "residual_notes": [
+    "Top overview independent audit has 35 diagnostic signals: 15 compound (Chinese multi-component/list questions), 8 year (treaty/inventory/long-term record), 7 admin/policy (4 LEAC ecosystem accounts + 2 biomonitoring science + 1 hurricane damage normalization), 5 data_access (ordinary science), 1 product (tsunami warning decision). Hard gates (history/acronym/site/formula/literature/figure/Chinese script/non-en) are 0; manual triage treats these as borderline/false positives.",
+    "Full production still has old non-selected entries (8126 QAs without per-row judgeCheck; 169 deepseek-flash rows) and legacy residual diagnostics; they were not LLM-regenerated. Exact duplicates/IDs are 0; history and non-en/zh are 0; Chinese script mismatches 0; time_sensitivity stable for all 10427.",
+    "Main definition: top overview 63 strict / 46 loose / 39 missing (18 flagged review; 21 section/course pages without lead/definition target); main_definition_later 0."
+  ]
 }

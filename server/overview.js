@@ -8,7 +8,7 @@
  *           References / See also / Related articles / 作者框 / 图注 / 公式表等噪声不进入。
  *   - 右栏：该条目Generated QA。
  *   - 每个 QA 对应的源段落与 QA 卡片使用同一种高亮色/阴影；颜色按段落在分部内交替循环 8 色。
- *   - 每个 overview 分部的承载能力受限：最多 30 个 wiki 条目、源+QA 原始文本约 ≤150K 字符。
+ *   - 每个 overview 分部的承载能力受限：最多 90 个 wiki 条目、源+QA 原始文本约 ≤450K 字符。
  *     超过容量的条目/文章会被拆到多个分部，防止预览卡顿。
  *
  * 输出：
@@ -21,8 +21,8 @@ const path = require("path");
 const { splitParagraphs } = require("./paragraphs");
 const { renderMathToHtml, looksLikeMath } = require("./math");
 
-const MAX_ENTRIES_PER_OVERVIEW = 30; // 3x the previous limit of 10 entries, reducing part count
-const MAX_CHARS_PER_OVERVIEW = 150000; // source + QA text budget (3x the previous 50K), reducing part count for review
+const MAX_ENTRIES_PER_OVERVIEW = 90; // 3x the previous limit of 30 entries, reducing part count
+const MAX_CHARS_PER_OVERVIEW = 450000; // source + QA text budget (3x the previous 150K), reducing part count for review
 
 /** 8 色高亮调色板（与 chunks-knowledge / md-chunks 同源） */
 const PALETTE = [
@@ -399,6 +399,15 @@ function renderQaCard(row, color, index) {
 }
 
 /**
+ * 给 td 内容加一层限宽横向滚动容器：长公式（MathML）/长不可断文本只在单元格内部滚动，
+ * 不会视觉溢出到相邻列。空内容保持空单元格，便于对齐断言与排版。
+ */
+const CELL_CONTENT_WRAPPER_STYLE = "overflow-x:auto; max-width:100%;";
+function wrapCellContent(html) {
+  return html ? `<div style="${CELL_CONTENT_WRAPPER_STYLE}">${html}</div>` : "";
+}
+
+/**
  * 渲染一个单元的对齐行：每个源段落占一行，左栏是该段落，右栏是从该段落生成的 QA。
  * 同一段落的多条 QA 在右栏纵向排列；无 QA 的源段落保留左栏（右栏留白）。
  * colorIndex 在整个分部内累加。
@@ -542,8 +551,8 @@ function renderEntryUnit(unit, colorState, ctx) {
         .map(
           (row) =>
             `<tr>` +
-            `<td style="${leftCellStyle}">${row.left || ""}</td>` +
-            `<td style="${rightCellStyle}">${row.right || ""}</td>` +
+            `<td style="${leftCellStyle}">${wrapCellContent(row.left || "")}</td>` +
+            `<td style="${rightCellStyle}">${wrapCellContent(row.right || "")}</td>` +
             `</tr>`
         )
         .join("\n")
@@ -553,6 +562,7 @@ function renderEntryUnit(unit, colorState, ctx) {
     `### ${escapeHtml(title)}${escapeHtml(partLabel)}\n\n` +
     `<div style="font-size:12px; color:#666; margin:2px 0 8px; word-break:break-all;">${meta}</div>\n\n` +
     `<table style="width:100%; border-collapse:collapse; table-layout:fixed; margin:6px 0 18px;">\n` +
+    `<colgroup><col style="width:50%;"><col style="width:50%;"></colgroup>\n` +
     `<thead><tr>` +
     `<th style="width:50%; text-align:left; font-size:12px; color:#555; padding:4px 14px 6px 0; border-bottom:1px solid #c8c8c8;">Source article (cleaned useful content)</th>` +
     `<th style="width:50%; text-align:left; font-size:12px; color:#555; padding:4px 0 6px 14px; border-bottom:1px solid #c8c8c8;">Generated QA</th>` +
