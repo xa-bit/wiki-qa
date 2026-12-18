@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-18T01:24:42.461Z",
+  "generated_at": "2026-12-18T01:31:32.338Z",
   "scope": {
     "top_overview_selection": "original 90 top-overview entries",
     "costal_generated_entries": 197,
     "union_entries": 272,
-    "top_overview_selection_file": "/tmp/wiki-qa-top-overview-regression/selection.json",
-    "costal_override": "--max-per-collection \"costal wiki=45\""
+    "top_overview_costal_override": "--max-per-collection \"costal wiki=121\" (all eligible costal entries after filtering)",
+    "lean_variant": "/Users/xsc/d/try/wiki/overview-costal45.md (45 costal entries/630 QA; 102 entries/1207 QA total)"
   },
   "model": {
     "provider": "opencode-go",
@@ -81,56 +81,50 @@
   },
   "after": {
     "top_overview": {
-      "entries": 102,
-      "qa": 1225,
+      "entries": 178,
+      "qa": 2248,
       "per_collection": {
         "AMS Glossary of Meteorology": {
           "entries": 12,
           "qa": 27,
           "eligible": 1812,
-          "max_entries": 15,
-          "contributed_entries": 12
+          "max_entries": 15
         },
         "COMET MetEd": {
           "entries": 5,
           "qa": 7,
           "eligible": 171,
-          "max_entries": 15,
-          "contributed_entries": 5
+          "max_entries": 15
         },
         "NOAA JetStream": {
           "entries": 15,
           "qa": 213,
           "eligible": 125,
-          "max_entries": 15,
-          "contributed_entries": 15
+          "max_entries": 15
         },
         "NOAA Resource Collections": {
           "entries": 11,
           "qa": 157,
           "eligible": 23,
-          "max_entries": 15,
-          "contributed_entries": 11
+          "max_entries": 15
         },
         "costal wiki": {
-          "entries": 45,
-          "qa": 648,
-          "eligible": 123,
-          "max_entries": 45,
-          "contributed_entries": 45
+          "entries": 121,
+          "qa": 1671,
+          "eligible": 121,
+          "max_entries": 121
         },
         "中文维基百科": {
           "entries": 14,
           "qa": 173,
           "eligible": 169,
-          "max_entries": 15,
-          "contributed_entries": 14
+          "max_entries": 15
         }
       }
     },
     "production": {
-      "files": 2423,
-      "qa": 10427,
+      "files": 2421,
+      "qa": 10374,
       "processed": 3313,
       "total": 5646,
       "pending": 2333,
@@ -140,55 +134,67 @@
           "qa": 3699,
           "processed": 2382,
           "total": 2630,
-          "overview_parts": 21
+          "overview_parts": 21,
+          "overview_entries": 1812,
+          "overview_qa": 3699
         },
         "COMET MetEd": {
           "files": 171,
           "qa": 268,
           "processed": 311,
           "total": 311,
-          "overview_parts": 2
+          "overview_parts": 2,
+          "overview_entries": 171,
+          "overview_qa": 268
         },
         "NOAA JetStream": {
           "files": 125,
           "qa": 1911,
           "processed": 134,
           "total": 134,
-          "overview_parts": 3
+          "overview_parts": 3,
+          "overview_entries": 125,
+          "overview_qa": 1911
         },
         "NOAA Resource Collections": {
           "files": 23,
           "qa": 322,
           "processed": 28,
           "total": 28,
-          "overview_parts": 1
+          "overview_parts": 1,
+          "overview_entries": 23,
+          "overview_qa": 322
         },
         "costal wiki": {
-          "files": 123,
-          "qa": 1724,
+          "files": 121,
+          "qa": 1671,
           "processed": 240,
           "total": 1829,
-          "overview_parts": 3
+          "overview_parts": 3,
+          "overview_entries": 121,
+          "overview_qa": 1671
         },
         "中文维基百科": {
           "files": 169,
           "qa": 2503,
           "processed": 218,
           "total": 714,
-          "overview_parts": 2
+          "overview_parts": 2,
+          "overview_entries": 169,
+          "overview_qa": 2503
         }
       },
       "knowledge_type_counts": {
-        "definition": 3481,
-        "classification": 983,
-        "quantitative": 1100,
-        "mechanism": 1557,
-        "relation": 2818,
-        "other": 428,
-        "regulation": 60
+        "definition": 3467,
+        "classification": 967,
+        "quantitative": 1096,
+        "mechanism": 1555,
+        "relation": 2813,
+        "other": 422,
+        "regulation": 54
       },
       "time_sensitivity_counts": {
-        "stable": 10427
+        "stable": 10374
       },
       "domain_counts": {
         "1:adjacent": 503,
@@ -204,30 +210,43 @@
       "qa": 400
     },
     "top_overview_after": {
-      "entries": 45,
-      "qa": 648
+      "entries": 121,
+      "qa": 1671
     },
-    "entry_ratio": 3,
-    "qa_ratio": 1.62,
+    "entry_ratio": 8.07,
+    "qa_ratio": 4.18,
     "per_wiki_before": {
       "files": 197,
       "qa": 2723,
       "overview_parts": 13
     },
     "per_wiki_after": {
-      "files": 123,
-      "qa": 1724,
-      "overview_parts": 3
+      "files": 121,
+      "qa": 1671,
+      "overview_parts": 3,
+      "overview_bytes": 3029184
     },
-    "per_wiki_qa_ratio": 0.63,
-    "note": "按条目数 3x；按 QA 数 1.62x（过滤/单篇 cap 40 后单篇 QA 减少）；per-wiki QA 总数因过滤下降。"
+    "per_wiki_qa_ratio": 0.61,
+    "lean45": {
+      "entries": 45,
+      "qa": 630,
+      "total_entries": 102,
+      "total_qa": 1207
+    },
+    "note": "主版本包含全部 121 个 eligible costal 条目，QA 4.18x、条目 8.07x；LEAC 与 NATURA 2000/Birds-Habitats Directive 已页面类型硬拒绝；45 条 costal 精选版（条目 3x）保存在 try/wiki/overview-costal45.md，QA 1.58x。"
   },
   "filters": {
     "language_whitelist": "en,zh",
-    "costal_filtered_entries": 62,
+    "costal_final_qa_files": 121,
+    "costal_no_qa_entries": 76,
     "costal_language_filtered": 17,
-    "costal_page_type_filtered": 35,
+    "costal_page_type_filtered": 38,
     "costal_domain_filtered": 9,
+    "costal_zero_qa_after_generation": 12,
+    "additional_page_type_hard_rejects": [
+      "LEAC/ecosystem accounts (40 QA)",
+      "Birds/Habitats Directive + NATURA 2000 (13 QA)"
+    ],
     "page_type_hard_reject_types": [
       "quiz_test",
       "data_resource_catalog",
@@ -246,6 +265,7 @@
     "non_en_zh_rows_removed": 36,
     "chinese_script_rows_converted": 599,
     "acronym_rows_expanded": 102,
+    "acronym_rows_remaining_after_LEAC_NATURA": 100,
     "missing_main_definition_reviews_added": 40
   },
   "top_overview_audit": {
@@ -254,8 +274,8 @@
       "total_files": 5646,
       "processed_entries": 3313,
       "pending_entries": 2333,
-      "entries_with_qa": 102,
-      "qa_total": 1225
+      "entries_with_qa": 178,
+      "qa_total": 2248
     },
     "duplicates": {
       "question_groups": 0,
@@ -272,99 +292,58 @@
       "near_duplicate_samples": []
     },
     "main_definition": {
-      "entries_with_qa": 102,
-      "first_is_main": 63,
-      "first_is_title_definition_loose": 46,
+      "entries_with_qa": 178,
+      "first_is_main": 97,
+      "first_is_title_definition_loose": 80,
       "main_later": 0,
-      "missing": 39,
-      "missing_loose": 37,
-      "review_missing": 18,
-      "samples_missing": [
-        {
-          "entry": "AMS Glossary of Meteorology|precipitation-area.md",
-          "first": "What is a precipitation area on a synoptic surface chart?",
-          "main": "(none)"
-        },
-        {
-          "entry": "COMET MetEd|00204 - Landfalling Fronts and Cyclones.md",
-          "first": "What effects can prefrontal conditions have on coastal flow and precipitation?",
-          "main": "(none)"
-        },
-        {
-          "entry": "COMET MetEd|01157 - NWP Essentials_ Precipitation and Clouds.md",
-          "first": "Why do convection and rainfall formation require parameterisation in numerical weather prediction models?",
-          "main": "(none)"
-        },
-        {
-          "entry": "COMET MetEd|01408 - Basic Satellite and NWP Integration.md",
-          "first": "Why must forecasters identify when NWP output diverges from observed conditions in the short-term range?",
-          "main": "(none)"
-        },
-        {
-          "entry": "COMET MetEd|10253 - Freezing Spray Science.md",
-          "first": "What is freezing spray?",
-          "main": "(none)"
-        },
-        {
-          "entry": "COMET MetEd|10328 - Satellite Analysis of Fog in Warm Water Areas.md",
-          "first": "What challenges are involved in identifying and monitoring fog over near-shore, offshore, and high seas areas?",
-          "main": "(none)"
-        },
-        {
-          "entry": "NOAA JetStream|Constant Pressure Charts_ 500 mb.md",
-          "first": "If meteorologists could examine only one upper air chart, which chart would be their top choice?",
-          "main": "(none)"
-        },
-        {
-          "entry": "NOAA JetStream|Detection, Warning, and Forecasting.md",
-          "first": "What information sources do tsunami warning center scientists depend on to detect and analyze earthquakes and tsunamis?",
-          "main": "(none)"
-        }
-      ]
+      "missing": 81,
+      "missing_loose": 72,
+      "review_missing": 40
     },
     "metadata": {
-      "rows": 1225,
+      "rows": 2248,
       "generator": {
-        "llm": 1225
+        "llm": 2248
       },
       "model_id": {
-        "deepseek-v4.1-flash": 1225
+        "deepseek-v4.1-flash": 2248
       },
       "knowledge_type": {
-        "definition": 300,
-        "quantitative": 169,
-        "relation": 407,
-        "mechanism": 185,
-        "classification": 92,
-        "other": 65,
-        "regulation": 7
+        "definition": 534,
+        "quantitative": 296,
+        "relation": 770,
+        "mechanism": 346,
+        "classification": 146,
+        "other": 134,
+        "regulation": 22
       },
       "time_sensitivity": {
-        "stable": 1225
+        "stable": 2248
       },
       "missing_time_sensitivity": 0,
       "missing_evidence": 0,
-      "judge_required": 1225,
-      "judge_present": 1225,
+      "judge_required": 2248,
+      "judge_present": 2248,
       "judge_missing": 0,
-      "judge_valid": 1225,
+      "judge_valid": 2248,
       "judge_invalid_fields": {},
       "judge_missing_quality": 0,
       "judge_quality_invalid": 0,
-      "source_block_id": 1225,
+      "source_block_id": 2248,
       "missing_source_block_id": 0,
       "source_model_other": []
     },
     "categories": {
       "product_resource": 1,
-      "data_access": 5,
-      "admin_policy_tourism_shipping": 7,
-      "year_specific": 8,
+      "data_access": 4,
+      "admin_policy_tourism_shipping": 13,
+      "historical_event": 1,
+      "year_specific": 7,
       "compound_question": 15
     },
     "language": {
       "by_entry": {
-        "en": 88,
+        "en": 164,
         "zh": 14
       },
       "non_en_zh_rows": 0,
@@ -376,12 +355,12 @@
     },
     "overview_layout": {
       "file": "/Users/xsc/d/try/wiki/overview.md",
-      "bytes": 2299163,
-      "tables": 102,
-      "colgroups": 102,
-      "colgroups_50_50": 102,
-      "table_layout_fixed": 102,
-      "cell_wrappers": 2133,
+      "bytes": 4057909,
+      "tables": 178,
+      "colgroups": 178,
+      "colgroups_50_50": 178,
+      "table_layout_fixed": 178,
+      "cell_wrappers": 3708,
       "all_tables_have_50_50_colgroup": true,
       "all_tables_fixed": true
     }
@@ -392,8 +371,8 @@
       "total_files": 5646,
       "processed_entries": 3313,
       "pending_entries": 2333,
-      "entries_with_qa": 2423,
-      "qa_total": 10427
+      "entries_with_qa": 2421,
+      "qa_total": 10374
     },
     "duplicates": {
       "question_groups": 0,
@@ -461,96 +440,53 @@
       ]
     },
     "main_definition": {
-      "entries_with_qa": 2423,
-      "first_is_main": 1131,
+      "entries_with_qa": 2421,
+      "first_is_main": 1129,
       "first_is_title_definition_loose": 1555,
       "main_later": 22,
       "missing": 1270,
-      "missing_loose": 797,
-      "review_missing": 40,
-      "samples_missing": [
-        {
-          "entry": "AMS Glossary of Meteorology|absolute-instability.md",
-          "first": "What is absolute instability in the atmosphere, as defined by a superadiabatic lapse rate?",
-          "main": "(none)"
-        },
-        {
-          "entry": "AMS Glossary of Meteorology|absolute-temperature-extremes.md",
-          "first": "What is a climatological record of temperature extremes?",
-          "main": "(none)"
-        },
-        {
-          "entry": "AMS Glossary of Meteorology|absolute-temperature-scale.md",
-          "first": "What is the absolute temperature scale also known as?",
-          "main": "(none)"
-        },
-        {
-          "entry": "AMS Glossary of Meteorology|accretion.md",
-          "first": "What is accretion in cloud physics?",
-          "main": "(none)"
-        },
-        {
-          "entry": "AMS Glossary of Meteorology|accumulated-temperature.md",
-          "first": "What is accumulated temperature, also called cumulative temperature, in Great Britain?",
-          "main": "(none)"
-        },
-        {
-          "entry": "AMS Glossary of Meteorology|actual-pressure.md",
-          "first": "What is actual pressure as measured at the level of the barometer?",
-          "main": "(none)"
-        },
-        {
-          "entry": "AMS Glossary of Meteorology|adiabatic-saturation-pressure.md",
-          "first": "What is adiabatic saturation pressure, also known as condensation pressure?",
-          "main": "(none)"
-        },
-        {
-          "entry": "AMS Glossary of Meteorology|advanced-microwave-sounding-unit.md",
-          "first": "What are the two components of the Advanced Microwave Sounding Unit (AMSU) instrument suite?",
-          "main": "(none)"
-        }
-      ]
+      "review_missing": 40
     },
     "metadata": {
-      "rows": 10427,
+      "rows": 10374,
       "generator": {
-        "llm": 10427
+        "llm": 10374
       },
       "model_id": {
-        "deepseek-v4.1-flash": 10258,
+        "deepseek-v4.1-flash": 10205,
         "deepseek-flash": 169
       },
       "knowledge_type": {
-        "definition": 3481,
-        "classification": 983,
-        "quantitative": 1100,
-        "mechanism": 1557,
-        "relation": 2818,
-        "other": 428,
-        "regulation": 60
+        "definition": 3467,
+        "classification": 967,
+        "quantitative": 1096,
+        "mechanism": 1555,
+        "relation": 2813,
+        "other": 422,
+        "regulation": 54
       },
       "time_sensitivity": {
-        "stable": 10427
+        "stable": 10374
       },
       "missing_time_sensitivity": 0,
       "missing_evidence": 0,
-      "judge_required": 10427,
-      "judge_present": 2301,
+      "judge_required": 10374,
+      "judge_present": 2248,
       "judge_missing": 8126,
-      "judge_valid": 2301,
+      "judge_valid": 2248,
       "judge_invalid_fields": {},
       "judge_missing_quality": 0,
       "judge_quality_invalid": 0,
-      "source_block_id": 10427,
+      "source_block_id": 10374,
       "missing_source_block_id": 0,
       "source_model_other": []
     },
     "categories": {
       "compound_question": 550,
       "site_observation": 16,
-      "admin_policy_tourism_shipping": 52,
-      "year_specific": 85,
-      "data_access": 38,
+      "admin_policy_tourism_shipping": 48,
+      "year_specific": 75,
+      "data_access": 37,
       "organization_actor_definition": 45,
       "acronym_unexpanded": 30,
       "historical_event": 7,
@@ -559,9 +495,10 @@
       "product_resource": 19,
       "relative_time": 7
     },
+    "rows_with_any": 816,
     "language": {
       "by_entry": {
-        "en": 2257,
+        "en": 2255,
         "zh": 166
       },
       "manifest_non_en_zh_entries": 0,
@@ -586,8 +523,10 @@
     ]
   },
   "residual_notes": [
-    "Top overview independent audit has 35 diagnostic signals: 15 compound (Chinese multi-component/list questions), 8 year (treaty/inventory/long-term record), 7 admin/policy (4 LEAC ecosystem accounts + 2 biomonitoring science + 1 hurricane damage normalization), 5 data_access (ordinary science), 1 product (tsunami warning decision). Hard gates (history/acronym/site/formula/literature/figure/Chinese script/non-en) are 0; manual triage treats these as borderline/false positives.",
-    "Full production still has old non-selected entries (8126 QAs without per-row judgeCheck; 169 deepseek-flash rows) and legacy residual diagnostics; they were not LLM-regenerated. Exact duplicates/IDs are 0; history and non-en/zh are 0; Chinese script mismatches 0; time_sensitivity stable for all 10427.",
-    "Main definition: top overview 63 strict / 46 loose / 39 missing (18 flagged review; 21 section/course pages without lead/definition target); main_definition_later 0."
+    "主版本总览 178 条/2248 QA：costal 121 条/1671 QA，QA 4.18x、条目 8.07x；costal QA 占比 34.0%→74.3%。LEAC 与 NATURA 2000/Birds-Habitats Directive 已硬拒绝；45 条 costal 精选版在 overview-costal45.md（102 条/1207 QA，costal 45/630，条目 3x、QA 1.58x）。",
+    "主版本主定义：严格首条 97/178，宽松 80，缺失 81，其中 40 条 review；无后置主定义。全部 costal 条目纳入拉低了严格首条比例（45 条精选版此前为 63/102），这是内容 3x 与主定义覆盖的权衡。",
+    "Top overview 独立审计：hard gates 0；剩余诊断信号：product 1、data 4、admin 13（多为独立正则误报；真实政策页 LEAC/NATURA 已过滤，保留 Ballast water/Barcelona/Black Sea Convention、Hurricane Damage normalization、biomonitoring 等环境管理/科学内容）、historical_event 1（false positive: field-observation study 方法问题）、year 7（AFS/Argus/Baltic/生物礁等长期记录或条约）、compound 15（中文同主题多成分）。",
+    "全库审计：2248/10374 QA 有完整 judgeCheck（本次回归/总览）；8126 条旧 QA 无逐条 judgeCheck；169 条旧 deepseek-flash；近重复 10 对与 compound/site/admin/year/data 等残余主要在未重跑的旧条目。",
+    "历史 case 未建独立归档流；默认不导出并全局清理 165 条。主定义 100% 未达成；旧条目/金标/同模型 judge/源文件物理删除仍为待决策项。"
   ]
 }

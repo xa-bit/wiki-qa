@@ -256,6 +256,12 @@ const TREATY_TITLE_RE = /\b(?:convention|treaty|protocol|directive|agreement|law
 
 function detectPolicyManagementCase(p) {
   const titleHay = p.title + " " + p.fileTitle;
+  if (/\b(?:land\s+and\s+ecosystem\s+accounts?|ecosystem\s+accounts?|\bLEAC\b)\b/i.test(titleHay)) {
+    return "title names a land/ecosystem accounts (LEAC) policy-accounting topic";
+  }
+  if (/\b(?:Birds\s+Directive|Habitats?\s+Directive|NATURA\s*2000|Special\s+Protection\s+Areas?|Special\s+Areas?\s+of\s+Conservation)\b/i.test(titleHay)) {
+    return "title names an EU conservation directive / NATURA 2000 policy-designation topic";
+  }
   if (POLICY_TITLE_RE.test(titleHay)) {
     return "title names an ICZM/Capacity Assessment/coastal management policy topic";
   }

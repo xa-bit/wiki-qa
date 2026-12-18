@@ -18,21 +18,22 @@
 - **知识稳定性**：只导出定义/机制/关系/定量/分类/监管等稳定知识；机构/机构服务中心作为主语及其职能/覆盖范围/运营、历史成立事件、新闻/报告、绑定年份事件、相对时间、成员名单、学习目标、课程/模块简介、同义反复由确定性门禁 + 提示词 + judge（`timeless` / `scientific_knowledge` / `non_trivial`）多层拦截；默认不导出 case/history 类（`knowledge_type: history` 与带具体年份的历史事件记录 `case_history`），历史背后的稳定机制仍保留；无法判定的规则冲突写入 manifest `review_needed`
 - **LLM 生成**：每段输出 `items`（1–3 条）`{question, answer, evidence_quotes, knowledge_type, time_sensitivity, subject}`；`time_sensitivity` 必须为 `stable`；答案必须以明确主体开头（拒绝 `It/This/它` 开头）
 - **确定性门禁**：evidence 逐字校验、问题自含、答案无引用/悬空指代/完整句/显式主语/同义反复、稳定性、问题答案泄漏检查、机构/历史/课程元信息、问题自然度检查；新增数据访问/站点实测/公式编号/文献署名/插图依赖/政策行政/产品资源/复合问句/通用方法域/简繁一致/缩写展开等 `qa-filters` 与 `acronyms` 门禁；不通过可带反馈重试一次；judge 默认开启，七个布尔字段全为 true 且质量分 ≥4（缺失即拒收），`scientific_knowledge` / `natural_language` 与质量分逐条落盘 `judgeCheck`
-- **领域过滤与清洗**：条目级 0–3 领域相关性打分（海洋/海岸=3、气象/气候=2、边缘=1、无关=0），默认 `minDomainScore=2`；通用 ML/数学和政策治理主导页面封顶；页面类型 `server/page-types.js` 硬拒绝 quiz/数据资源目录/行政区域案例/政策治理/目录页；默认语言白名单 `en,zh`，混合语言文章按章节过滤非英文/中文章节；站点级清洗（NOAA 卡片/课程提示、中文图注、公式定界符、缺失空格、`math_lost`）
+- **领域过滤与清洗**：条目级 0–3 领域相关性打分（海洋/海岸=3、气象/气候=2、边缘=1、无关=0），默认 `minDomainScore=2`；通用 ML/数学和政策治理主导页面封顶；页面类型 `server/page-types.js` 硬拒绝 quiz/数据资源目录/行政区域案例/政策治理（含 LEAC 生态账户、NATURA 2000/Birds-Habitats Directive）/目录页；默认语言白名单 `en,zh`，混合语言文章按章节过滤非英文/中文章节；站点级清洗（NOAA 卡片/课程提示、中文图注、公式定界符、缺失空格、`math_lost`）
 - **确定性基线**：`--no-llm` 或未配置模型时使用模板 + 分类器 + 同一套格式/泄漏检查
 - **可追溯**：`source.block_id`、`source.paragraph_index`、`chunk_index`、`evidence_quotes`、`generator`、`model_id`、`knowledge_type`、`time_sensitivity`、`revid`、URL 等
 - **overview**：左右同色对照 + 有序编号保留 + 标签/领域/别名 + **被拒/跳过段落及原因** + `review_needed`；支持单文件聚合 `overview.md`
 - 无需 `npm install`（overview 数学预览使用 vendored KaTeX 0.16.11，仅生成时转 MathML）；不生成 `thinking` / `thinkingPlan` / `reasoning` 字段
 
-## 本轮回归结果（2026-12-18）
+## 本轮回归结果（2026-12-18，最终版）
 
 - 回归范围：原总览 90 条选择 + costal wiki 全部 197 条已生成 QA（并集 272 条），随后合并、全局精确去重、历史/语言/简繁/缩写后处理，再重建 per-wiki overview 与 top overview。
-- 生产语料：**2423 个 QA 文件 / 10427 条 QA**（回归前 2511 / 11860）；`time_sensitivity=stable` 10427/10427；跨条目完全重复与 ID 冲突均为 0；en/zh 之外 QA 与中文简繁 mismatch 均为 0；`knowledge_type=history` 0。
-- 总览：**102 条 / 1225 QA**（回归前 81 / 1177）；costal **45 条 / 648 QA**（回归前 15 / 400）。costal 条目 3.0×，QA 1.62×（过滤 + 单篇 cap 40 导致）；总览所有 102 张表 50/50 布局。详见 [docs/top-overview-regression.md](docs/top-overview-regression.md)。
-- per-wiki overview 容量 **30/150K → 90/450K（3×）**；costal 分部 13 → 3。
-- 主定义：总览 63 条严格首条主定义、46 条宽松标题定义、18 条 review 标记；无主定义后置。仍有约 21 条课程/纯章节条目无 lead/definition target（未伪造）。
-- 模型：OpenCode Go `deepseek-v4.1-flash`，generator 与 judge 同模型（`verify=true`）；本次回归的 2301 条 QA 均带完整 `judgeCheck`，全库 8126 条旧 QA 仍无逐条 judgeCheck（旧批次未落盘）。旧 `deepseek-flash` 169 条同样为历史遗留。
-- 独立审计：[docs/qa-audit-report.md](docs/qa-audit-report.md)（全库）、[docs/top-overview-audit.md](docs/top-overview-audit.md)（总览）。全库仍有未重跑旧条目的独立诊断残余（compound/site/data 等），详见报告与回归记录的「仍需确认」。
+- 生产语料：**2421 个 QA 文件 / 10374 条 QA**（回归前 2511 / 11860）；`time_sensitivity=stable` 10374/10374；跨条目完全重复与 ID 冲突均为 0；en/zh 之外 QA 与中文简繁 mismatch 均为 0；`knowledge_type=history` 0。
+- 总览主版本：**178 条 / 2248 QA**（回归前 81 / 1177）；costal **121 条 / 1671 QA**（回归前 15 / 400；条目 8.07×、QA 4.18×；costal QA 占比 34.0%→74.3%）。全部 178 张表 50/50 布局。另保留 45 条 costal 精选版 `overview-costal45.md`（102 条/1207 QA，costal 45/630，条目 3×、QA 1.58×）。详见 [docs/top-overview-regression.md](docs/top-overview-regression.md)。
+- costal 最终 121 条 QA 文件（197 条中 76 条未产出：17 语言、38 页面类型、9 领域、12 条 0 QA；LEAC 40 QA 与 NATURA 2000/Birds-Habitats Directive 13 QA 已额外硬拒绝）。
+- per-wiki overview 容量 **30/150K → 90/450K（3×）**；costal 分部 13 → 3（121 条/1671 QA/3.03MB）。
+- 主定义：总览 97 条严格首条主定义、80 条宽松标题定义、40 条 review、0 条后置；81 条缺失中约 41 条为课程/纯章节条目无 lead/definition target（未伪造）。全部 costal 纳入后严格首条比例 54.5%；45 条精选版此前为 63/102。
+- 模型：OpenCode Go `deepseek-v4.1-flash`，generator 与 judge 同模型（`verify=true`）；本次回归/总览的 2248 条 QA 均带完整 `judgeCheck`，全库 8126 条旧 QA 仍无逐条 judgeCheck（旧批次未落盘）。旧 `deepseek-flash` 169 条同样为历史遗留。
+- 独立审计：[docs/qa-audit-report.md](docs/qa-audit-report.md)（全库）、[docs/top-overview-audit.md](docs/top-overview-audit.md)（总览）。最终总览独立诊断 41 条（product 1、data 4、admin 13、historical_event 1 误报、year 7、compound 15），硬门禁类别 0；全库残余 816/10374 行在未重跑旧条目，详见报告与回归记录的「仍需确认」。
 
 ## 启动与测试
 
@@ -351,7 +352,8 @@ wiki-qa/
 - 确定性基线的问题仍以模板/标题为主，跨域泛化有限；LLM 是主生成方式，基线用于离线与对比。
 - 语言识别为加权启发式（标题 CJK/假名、停用词、中文繁简）；默认只处理 en/zh，未知/其他语言按 `language_filtered` 跳过；历史多语言基线需显式 `language: "all"`。
 - 本轮只对「总览 90 条 + costal 197 条」做 LLM 回归；其余旧 AMS/COMET/NOAA/中文条目（约 8126 条 QA）未重跑，仍带旧分类残余且无逐条 `judgeCheck`。全库 0 命中需要全量重跑或确定性内容过滤（后者仍无法补主定义/元数据）。
-- 总览独立审计仍有 35 条诊断信号（多为主题内的中文并列/多成分问句、LEAC 生态账户、长期记录年份、污染生物监测、飓风损失归一化等临界/误报）；硬门禁类别为 0。若 LEAC/生态账户、飓风损失归一化、长期记录也应剔除，需要再加页面类型/领域规则并重跑对应条目。
+- 总览独立审计仍有 41 条诊断信号（中文并列/多成分问句、admin 正则对 population/fishing 的误报、长期记录/条约年份、污染生物监测、飓风损失归一化、Ballast water 等环境管理边界）；硬门禁类别为 0。LEAC 与 NATURA 2000/Birds-Habitats Directive 已硬拒绝；若 Ballast water/飓风损失归一化/条约也要剔除，需再加规则并重跑。
+- 主版本纳入全部 121 个 eligible costal 条目以达成 costal 3×，代价是总览主定义严格首条 97/178（54.5%）、40 条 review；如更重视主定义覆盖，可切换到 45 条精选版 `overview-costal45.md`（102 条/1207 QA，costal 45/630）。
 - 历史 case 默认不进导出并已全局清理 165 条；未建独立 case/history 归档流。被拒生成期记录仍在 `case_history` / `rejected_paragraphs`。
 - 主定义 100% 未达成：18 条有 review、约 21 条课程/纯章节条目无 lead/definition target；是过滤还是接受 review 需决策。
 - 100 条人工金标尚未标注；独立审计/judge 不能替代人工 faithful≥95% 结论。非 en/zh 源文件未物理删除（共享 `/Users/xsc/d/wiki`），只在 QA 提取/导出层过滤。

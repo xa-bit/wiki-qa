@@ -331,6 +331,8 @@ check(
   "页面类型：Quiz/行政区域硬拒绝、ACCOBAMS 保留",
   pageTypes.detectPageTypes({ title: "Quiz Analysis Testing", lead: "Test your knowledge.", body: "Question 1 ..." }).hardReject &&
     pageTypes.detectPageTypes({ title: "Bricqueville-sur-Mer", lead: "Bricqueville-sur-Mer is a commune with 1,169 inhabitants.", body: "Population 1,169." }).hardReject &&
+    pageTypes.detectPageTypes({ title: "Application of Land and Ecosystem Accounts (LEAC)", lead: "Land and ecosystem accounts.", body: "The LEAC framework supports policy accounting." }).hardReject &&
+    pageTypes.detectPageTypes({ title: "Birds Directive, Habitats Directive, NATURA 2000", lead: "NATURA 2000 is an EU network of protected areas.", body: "Special Protection Areas and Special Areas of Conservation." }).hardReject &&
     !pageTypes.detectPageTypes({ title: "ACCOBAMS", lead: "ACCOBAMS is a cooperation agreement for the conservation of cetaceans.", body: "Parties shall take coordinated measures." }).hardReject
 );
 check(

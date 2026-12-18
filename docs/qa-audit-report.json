@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T01:23:40.826Z",
+  "generated_at": "2026-12-18T01:30:43.970Z",
   "audit": "independent-qa-audit/v1",
   "root": "/Users/xsc/d/try/wiki",
   "scope": "all",
@@ -16,8 +16,8 @@
     "total_files": 5646,
     "processed_entries": 3313,
     "pending_entries": 2333,
-    "entries_with_qa": 2423,
-    "qa_total": 10427
+    "entries_with_qa": 2421,
+    "qa_total": 10374
   },
   "per_collection": {
     "AMS Glossary of Meteorology": {
@@ -75,15 +75,15 @@
     },
     "costal wiki": {
       "entries": 1829,
-      "qa_entries": 123,
-      "qa_files": 123,
-      "qa_total": 1724,
+      "qa_entries": 121,
+      "qa_files": 121,
+      "qa_total": 1671,
       "pending": 1589,
       "language": {
-        "en": 123
+        "en": 121
       },
       "page_types": {
-        "none": 123
+        "none": 121
       }
     },
     "中文维基百科": {
@@ -167,8 +167,8 @@
     ]
   },
   "main_definition": {
-    "entries_with_qa": 2423,
-    "first_is_main": 1131,
+    "entries_with_qa": 2421,
+    "first_is_main": 1129,
     "first_is_title_definition_loose": 1555,
     "main_later": 22,
     "missing": 1270,
@@ -218,13 +218,13 @@
     ]
   },
   "categories": {
-    "rows_with_any": 831,
+    "rows_with_any": 816,
     "counts": {
       "compound_question": 550,
       "site_observation": 16,
-      "admin_policy_tourism_shipping": 52,
-      "year_specific": 85,
-      "data_access": 38,
+      "admin_policy_tourism_shipping": 48,
+      "year_specific": 75,
+      "data_access": 37,
       "organization_actor_definition": 45,
       "acronym_unexpanded": 30,
       "historical_event": 7,
@@ -702,42 +702,42 @@
     "disclaimer": "Independent diagnostic patterns; not proof of absence. Allowed treaty/definition exceptions are approximated."
   },
   "metadata": {
-    "rows": 10427,
+    "rows": 10374,
     "generator": {
-      "llm": 10427
+      "llm": 10374
     },
     "model_id": {
-      "deepseek-v4.1-flash": 10258,
+      "deepseek-v4.1-flash": 10205,
       "deepseek-flash": 169
     },
     "knowledge_type": {
-      "definition": 3481,
-      "classification": 983,
-      "quantitative": 1100,
-      "mechanism": 1557,
-      "relation": 2818,
-      "other": 428,
-      "regulation": 60
+      "definition": 3467,
+      "classification": 967,
+      "quantitative": 1096,
+      "mechanism": 1555,
+      "relation": 2813,
+      "other": 422,
+      "regulation": 54
     },
     "time_sensitivity": {
-      "stable": 10427
+      "stable": 10374
     },
     "missing_time_sensitivity": 0,
     "missing_evidence": 0,
-    "judge_required": 10427,
-    "judge_present": 2301,
+    "judge_required": 10374,
+    "judge_present": 2248,
     "judge_missing": 8126,
-    "judge_valid": 2301,
+    "judge_valid": 2248,
     "judge_invalid_fields": {},
     "judge_missing_quality": 0,
     "judge_quality_invalid": 0,
-    "source_block_id": 10427,
+    "source_block_id": 10374,
     "missing_source_block_id": 0,
     "source_model_other": []
   },
   "language": {
     "by_entry": {
-      "en": 2257,
+      "en": 2255,
       "zh": 166
     },
     "manifest_non_en_zh_entries": 0,
@@ -750,53 +750,53 @@
     }
   },
   "rejections": {
-    "judge_trivial": 139,
+    "judge_trivial": 135,
     "stability_organization_actor": 18,
-    "raw:llm_judge_trivial": 122,
-    "judge_timeless": 66,
+    "raw:llm_judge_trivial": 118,
+    "judge_timeless": 64,
     "gate_other": 47,
-    "llm_not_answerable": 365,
+    "llm_not_answerable": 357,
     "judge_answerable": 4,
-    "stability_relative_time": 56,
-    "raw:llm_not_answerable": 188,
-    "leakage": 43,
+    "stability_relative_time": 54,
+    "raw:llm_not_answerable": 180,
+    "leakage": 40,
     "product_or_resource": 20,
-    "math_lost": 17,
+    "math_lost": 14,
     "judge_self_contained": 5,
-    "stability_specific_year": 88,
-    "time_sensitivity": 41,
-    "raw:llm_leakage": 43,
-    "raw:llm_stability": 162,
+    "stability_specific_year": 84,
+    "time_sensitivity": 38,
+    "raw:llm_leakage": 40,
+    "raw:llm_stability": 156,
     "raw:llm_product_or_resource": 20,
     "raw:llm_gate_rejected": 1,
-    "raw:math_lost": 17,
-    "raw:llm_judge_not_timeless": 53,
+    "raw:math_lost": 14,
+    "raw:llm_judge_not_timeless": 51,
     "raw:llm_judge_not_self_contained": 5,
     "raw:llm_judge_not_answerable": 2,
-    "raw:llm_time_sensitivity": 40,
-    "case_history": 30,
-    "judge_other": 75,
-    "raw:llm_case_history": 23,
-    "raw:llm_judge_not_scientific": 53,
+    "raw:llm_time_sensitivity": 37,
+    "case_history": 29,
+    "judge_other": 60,
+    "raw:llm_case_history": 22,
+    "raw:llm_judge_not_scientific": 38,
     "judge_unfaithful": 2,
-    "evidence": 4,
-    "policy_admin": 48,
-    "tautology": 3,
+    "evidence": 3,
+    "policy_admin": 47,
     "data_access": 14,
     "compound_question": 2,
     "off_domain": 117,
+    "tautology": 1,
     "invalid_json": 2,
     "sentence_incomplete": 5,
     "question_format": 1,
     "literature_credit": 3,
     "stability_other": 2,
     "raw:llm_judge_unfaithful": 2,
-    "raw:llm_evidence": 4,
-    "raw:llm_policy_admin": 22,
-    "raw:llm_tautology": 3,
+    "raw:llm_evidence": 3,
+    "raw:llm_policy_admin": 21,
     "raw:llm_data_access": 14,
     "raw:llm_compound_question": 2,
     "raw:llm_off_domain": 117,
+    "raw:llm_tautology": 1,
     "raw:llm_invalid_json": 2,
     "raw:llm_judge_unnatural": 1,
     "raw:llm_answer_sentence": 5,
@@ -820,12 +820,12 @@
   ],
   "overview_layout": {
     "file": "/Users/xsc/d/try/wiki/overview.md",
-    "bytes": 2299163,
-    "tables": 102,
-    "colgroups": 102,
-    "colgroups_50_50": 102,
-    "table_layout_fixed": 102,
-    "cell_wrappers": 2133,
+    "bytes": 4057909,
+    "tables": 178,
+    "colgroups": 178,
+    "colgroups_50_50": 178,
+    "table_layout_fixed": 178,
+    "cell_wrappers": 3708,
     "all_tables_have_50_50_colgroup": true,
     "all_tables_fixed": true
   }

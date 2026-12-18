@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T01:23:39.648Z",
+  "generated_at": "2026-12-18T01:30:42.779Z",
   "audit": "independent-qa-audit/v1",
   "root": "/Users/xsc/d/try/wiki",
   "scope": "exporter-chosen-entries",
@@ -16,8 +16,8 @@
     "total_files": 5646,
     "processed_entries": 3313,
     "pending_entries": 2333,
-    "entries_with_qa": 102,
-    "qa_total": 1225
+    "entries_with_qa": 178,
+    "qa_total": 2248
   },
   "per_collection": {
     "AMS Glossary of Meteorology": {
@@ -75,15 +75,15 @@
     },
     "costal wiki": {
       "entries": 1829,
-      "qa_entries": 45,
-      "qa_files": 45,
-      "qa_total": 648,
+      "qa_entries": 121,
+      "qa_files": 121,
+      "qa_total": 1671,
       "pending": 1589,
       "language": {
-        "en": 45
+        "en": 121
       },
       "page_types": {
-        "none": 45
+        "none": 121
       }
     },
     "中文维基百科": {
@@ -115,13 +115,13 @@
     "near_duplicate_samples": []
   },
   "main_definition": {
-    "entries_with_qa": 102,
-    "first_is_main": 63,
-    "first_is_title_definition_loose": 46,
+    "entries_with_qa": 178,
+    "first_is_main": 97,
+    "first_is_title_definition_loose": 80,
     "main_later": 0,
-    "missing": 39,
-    "missing_loose": 37,
-    "review_missing": 18,
+    "missing": 81,
+    "missing_loose": 72,
+    "review_missing": 40,
     "samples_missing": [
       {
         "entry": "AMS Glossary of Meteorology|precipitation-area.md",
@@ -166,12 +166,13 @@
     ]
   },
   "categories": {
-    "rows_with_any": 35,
+    "rows_with_any": 40,
     "counts": {
       "product_resource": 1,
-      "data_access": 5,
-      "admin_policy_tourism_shipping": 7,
-      "year_specific": 8,
+      "data_access": 4,
+      "admin_policy_tourism_shipping": 13,
+      "historical_event": 1,
+      "year_specific": 7,
       "compound_question": 15
     },
     "samples": {
@@ -200,11 +201,6 @@
         },
         {
           "collection": "costal wiki",
-          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
-          "question": "What is the highest spatial resolution of freely accessible MODIS land products covering the globe?"
-        },
-        {
-          "collection": "costal wiki",
           "entry": "Baltic Sea",
           "question": "How did the warming trend of the Baltic Sea basin compare with the global trend from 1861 to 2000?"
         }
@@ -217,33 +213,45 @@
         },
         {
           "collection": "costal wiki",
-          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
-          "question": "How is abundance change expressed for species in land and ecosystem accounts?"
+          "entry": "Algae",
+          "question": "What can a rapid increase in phytoplankton algae population lead to?"
         },
         {
           "collection": "costal wiki",
-          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
-          "question": "What trends are used to assess the conservation status of species?"
+          "entry": "Applications of omics in marine ecology",
+          "question": "What can population genomics reveal about genetic exchange between populations?"
         },
         {
           "collection": "costal wiki",
-          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
-          "question": "What trends are assessed for species of community importance?"
+          "entry": "Applications of omics in marine ecology",
+          "question": "What can population genomics reveal about the isolation of populations?"
         },
         {
           "collection": "costal wiki",
-          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
-          "question": "Which parameters were selected to build the first species and habitat accounts?"
+          "entry": "Ballast water",
+          "question": "What is mid-sea exchange of ballast water?"
         },
         {
           "collection": "costal wiki",
-          "entry": "Biomonitoring of pollution impacts in the marine environment",
-          "question": "Why can biological responses to pollutants provide early warning of environmental deterioration?"
+          "entry": "Biodiversity in the European Seas",
+          "question": "What are considered the main influences on the North Sea ecosystem?"
         },
         {
           "collection": "costal wiki",
-          "entry": "Biomonitoring of pollution impacts in the marine environment",
-          "question": "Why are biomarkers useful in assessing marine pollution effects?"
+          "entry": "Biodiversity in the European Seas",
+          "question": "What effect of contamination is observed in Baltic mammals?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Biodiversity in the European Seas",
+          "question": "What share of the world's sturgeon population does the Caspian Sea sturgeon stock represent?"
+        }
+      ],
+      "historical_event": [
+        {
+          "collection": "costal wiki",
+          "entry": "A review of biodiversity-ecosystem function research",
+          "question": "Why are field-observation studies limited in establishing biodiversity–ecosystem function relationships?"
         }
       ],
       "year_specific": [
@@ -254,23 +262,8 @@
         },
         {
           "collection": "costal wiki",
-          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
-          "question": "For which dates does CORINE land cover provide classified data?"
-        },
-        {
-          "collection": "costal wiki",
-          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
-          "question": "For which years were the PEGASO land cover maps produced?"
-        },
-        {
-          "collection": "costal wiki",
-          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
-          "question": "What is the CORINE land cover (LC) inventory?"
-        },
-        {
-          "collection": "costal wiki",
-          "entry": "Application of Land and Ecosystem Accounts (LEAC)",
-          "question": "How were species' and habitats' distribution ranges harmonised in the land and ecosystem accounts procedure?"
+          "entry": "Argus applications",
+          "question": "What is the Eurotop (2018) overtopping manual based on?"
         },
         {
           "collection": "costal wiki",
@@ -281,6 +274,16 @@
           "collection": "costal wiki",
           "entry": "Baltic Sea",
           "question": "How did the warming trend of the Baltic Sea basin compare with the global trend from 1861 to 2000?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "Biogenic reefs of Europe and temporal variability",
+          "question": "What dimensions were reported for Sabellaria spinulosa reefs on the German coast?"
+        },
+        {
+          "collection": "costal wiki",
+          "entry": "CNEXO experimental SandPit in Seine Estuary",
+          "question": "What precision limits apply to the 1981 bathymetric data even if field measurements were made correctly?"
         },
         {
           "collection": "中文维基百科",
@@ -334,41 +337,41 @@
     "disclaimer": "Independent diagnostic patterns; not proof of absence. Allowed treaty/definition exceptions are approximated."
   },
   "metadata": {
-    "rows": 1225,
+    "rows": 2248,
     "generator": {
-      "llm": 1225
+      "llm": 2248
     },
     "model_id": {
-      "deepseek-v4.1-flash": 1225
+      "deepseek-v4.1-flash": 2248
     },
     "knowledge_type": {
-      "definition": 300,
-      "quantitative": 169,
-      "relation": 407,
-      "mechanism": 185,
-      "classification": 92,
-      "other": 65,
-      "regulation": 7
+      "definition": 534,
+      "quantitative": 296,
+      "relation": 770,
+      "mechanism": 346,
+      "classification": 146,
+      "other": 134,
+      "regulation": 22
     },
     "time_sensitivity": {
-      "stable": 1225
+      "stable": 2248
     },
     "missing_time_sensitivity": 0,
     "missing_evidence": 0,
-    "judge_required": 1225,
-    "judge_present": 1225,
+    "judge_required": 2248,
+    "judge_present": 2248,
     "judge_missing": 0,
-    "judge_valid": 1225,
+    "judge_valid": 2248,
     "judge_invalid_fields": {},
     "judge_missing_quality": 0,
     "judge_quality_invalid": 0,
-    "source_block_id": 1225,
+    "source_block_id": 2248,
     "missing_source_block_id": 0,
     "source_model_other": []
   },
   "language": {
     "by_entry": {
-      "en": 88,
+      "en": 164,
       "zh": 14
     },
     "manifest_non_en_zh_entries": 0,
@@ -381,52 +384,55 @@
     }
   },
   "rejections": {
-    "judge_trivial": 139,
+    "judge_trivial": 135,
     "stability_organization_actor": 18,
-    "raw:llm_judge_trivial": 61,
-    "judge_timeless": 66,
+    "raw:llm_judge_trivial": 116,
+    "judge_timeless": 64,
     "gate_other": 47,
-    "llm_not_answerable": 365,
+    "llm_not_answerable": 357,
     "judge_answerable": 4,
-    "stability_relative_time": 56,
-    "raw:llm_not_answerable": 106,
-    "leakage": 43,
+    "stability_relative_time": 54,
+    "raw:llm_not_answerable": 174,
+    "leakage": 40,
     "product_or_resource": 20,
-    "math_lost": 17,
+    "math_lost": 14,
     "judge_self_contained": 5,
-    "stability_specific_year": 88,
-    "time_sensitivity": 41,
-    "raw:llm_leakage": 19,
-    "raw:llm_stability": 119,
+    "stability_specific_year": 84,
+    "time_sensitivity": 38,
+    "raw:llm_leakage": 40,
+    "raw:llm_stability": 156,
     "raw:llm_product_or_resource": 20,
-    "raw:math_lost": 8,
-    "raw:llm_judge_not_timeless": 19,
-    "raw:llm_judge_not_self_contained": 2,
-    "raw:llm_judge_not_answerable": 1,
-    "raw:llm_time_sensitivity": 28,
-    "case_history": 30,
-    "judge_other": 75,
-    "raw:llm_case_history": 7,
-    "raw:llm_judge_not_scientific": 10,
+    "raw:math_lost": 13,
+    "raw:llm_judge_not_timeless": 51,
+    "raw:llm_judge_not_self_contained": 5,
+    "raw:llm_judge_not_answerable": 2,
+    "raw:llm_time_sensitivity": 37,
+    "case_history": 29,
+    "judge_other": 60,
+    "raw:llm_case_history": 22,
+    "raw:llm_judge_not_scientific": 38,
     "judge_unfaithful": 2,
-    "evidence": 4,
-    "policy_admin": 48,
-    "tautology": 3,
+    "evidence": 3,
+    "policy_admin": 47,
     "data_access": 14,
     "compound_question": 2,
     "off_domain": 117,
+    "tautology": 1,
     "invalid_json": 2,
     "sentence_incomplete": 5,
     "question_format": 1,
     "literature_credit": 3,
     "stability_other": 2,
-    "raw:llm_tautology": 2,
+    "raw:llm_judge_unfaithful": 2,
     "raw:llm_evidence": 3,
-    "raw:llm_policy_admin": 9,
-    "raw:llm_data_access": 4,
+    "raw:llm_policy_admin": 21,
+    "raw:llm_data_access": 14,
+    "raw:llm_compound_question": 2,
     "raw:llm_off_domain": 117,
-    "raw:llm_answer_sentence": 2,
-    "raw:llm_invalid_json": 1,
+    "raw:llm_tautology": 1,
+    "raw:llm_invalid_json": 2,
+    "raw:llm_judge_unnatural": 1,
+    "raw:llm_answer_sentence": 5,
     "raw:llm_question_format": 1,
     "raw:llm_literature_credit": 3,
     "site_observation": 1,
@@ -447,12 +453,12 @@
   ],
   "overview_layout": {
     "file": "/Users/xsc/d/try/wiki/overview.md",
-    "bytes": 2299163,
-    "tables": 102,
-    "colgroups": 102,
-    "colgroups_50_50": 102,
-    "table_layout_fixed": 102,
-    "cell_wrappers": 2133,
+    "bytes": 4057909,
+    "tables": 178,
+    "colgroups": 178,
+    "colgroups_50_50": 178,
+    "table_layout_fixed": 178,
+    "cell_wrappers": 3708,
     "all_tables_have_50_50_colgroup": true,
     "all_tables_fixed": true
   }

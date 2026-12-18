@@ -106,7 +106,7 @@
 - 长段落按句群切分（`maxParagraphChars`，默认 1000），切分后的每块保留 `paragraph_index` 与 `chunk_index/chunk_count`；
 - 标题、别名/全称（`aliases`）作为事实来源，`What is X?` 类问题可带全称（如 ACCOBAMS 全称）；对缩写标题条目，`finalizeArticle` 会确定性确保 `What is <缩写>?` 的答案以 `<缩写> (<全称>) is ...` 形式包含全称（提示词同时要求模型直接输出全称）；提取别名时过滤从正文括号误抓的小写描述片段（如 `and the resulting thunder`）。
 - 条目级语言白名单：默认 `language = "en,zh"`，按清洗后的导言/全文加权检测语言；混合语言条目逐段检测，非英文/非中文章节与段落跳过；`"all"` 关闭过滤；结果写入 manifest 的 `language`/`skip_reasons`；
-- 页面类型 `server/page-types.js`：`quiz_test` / `data_resource_catalog` / `admin_regional_case` / `policy_management_case` / `directory_link_list` 整条硬拒绝（`page_type_filtered`）；`product_spec_page` / `org_definition_page` 为软标记，交给 QA 级过滤器；
+- 页面类型 `server/page-types.js`：`quiz_test` / `data_resource_catalog` / `admin_regional_case` / `policy_management_case`（含 LEAC/land & ecosystem accounts、NATURA 2000/Birds-Habitats Directive 等政策/账户页）/ `directory_link_list` 整条硬拒绝（`page_type_filtered`）；`product_spec_page` / `org_definition_page` 为软标记，交给 QA 级过滤器；
 - 条目级领域相关性打分 `server/domain.js`：`3` 海洋/海岸/海气、`2` 气象/气候/水文、`1` 边缘物理、`0` 无关；默认 `minDomainScore = 2` 才处理（`0` 关闭过滤）；通用 ML/数学/统计页面与政策治理主导页面会被封顶，结果写入 manifest（含 `general_method` / `policy_management`）。
 - 字符串近似语义去重：中文按单字/英文按词切分；同问近答（question Jaccard ≥ 0.8 且 answer ≥ 0.6）、答案高度近似（≥ 0.88 且长度差 ≤ 40）或 "What is X?" / "What is X and how…?" 前缀扩展且短答案被长答案包含时判重；前缀扩展优先保留短原子问题；x/y/z 分量方程（答案不同）不合并；保留首次出现；
 - 条目级上限：`maxQaPerArticle = 40`（默认）；超过时保留主定义并按均匀采样保留其余 QA，记录 `max_qa_per_article_capped`；
